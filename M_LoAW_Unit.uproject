@@ -7,7 +7,10 @@
 		{
 			"Name": "M_LoAW_Unit",
 			"Type": "Runtime",
-			"LoadingPhase": "Default"
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine"
+			]
 		},
 		{
 			"Name": "M_LoAW_Framework",

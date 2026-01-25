@@ -106,6 +106,6 @@ void AGameGridLoader::AddPosition2D(int32 Index, FVector2D Position2D)
 
 void AGameGridLoader::DoWorkFlowDone()
 {
-	pGI->hasGameGridLoaded = true;
+	pGI->IsGameGridLoaded = true;
 }
 

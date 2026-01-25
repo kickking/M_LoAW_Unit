@@ -20,11 +20,14 @@ public:
 	TMap<FIntPoint, int32> GameGridPointIndices;
 	TArray<FStructGridData> GameGridPoints;
 	FStructGridDataParam GameGridParam;
-	bool hasGameGridLoaded = false;
+	bool IsGameGridLoaded = false;
 
 	TMap<FIntPoint, int32> TerrainGridPointIndices;
 	TArray<FStructGridData> TerrainGridPoints;
 	FStructGridDataParam TerrainGridParam;
-	bool hasTerrainGridLoaded = false;
+	bool IsTerrainGridLoaded = false;
+
+	UPROPERTY(BlueprintReadWrite)
+	bool IsGameLoaded = false;
 	
 };

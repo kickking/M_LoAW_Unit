@@ -16,10 +16,13 @@ class ATerrainCamera : public APawn
 private:
 	FTimerDynamicDelegate TerrainInputDelegate;
 	FTimerDynamicDelegate TerrainInfoDelegate;
-	FTimerDynamicDelegate ScrollScreenDelegate;
+	FTimerDynamicDelegate TerrainMeshDoneDelegate;
 
-	class ATerrainInput* pTI = nullptr;
-	class ATerrainGenerator* pTG = nullptr;
+	TObjectPtr<class ATerrainInput> pTI;
+	TObjectPtr<class ATerrainGenerator> pTG;
+	TObjectPtr<class UGridDataGameInstance> pGI;
+
+	TObjectPtr<APlayerController> PlayerController;
 
 	FVector BoundaryMin;
 	FVector BoundaryMax;
@@ -27,6 +30,12 @@ private:
 	float AltitudeMultiplier = 0.f;
 
 	float TargetArmLength = -1.f;
+
+	bool SpringArmIsChanging = false;
+	bool AdjustCameraFlag = false;
+
+	float CurrentPosZ = 0.f;
+	FVector PreCameraPos = FVector(0.f);
 
 protected:
 	//Component
@@ -50,6 +59,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Timer")
 	float TimingForWaitTerrain = 0.1;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Timer")
+	float TimingForWaitTerrainMesh = 1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Timer")
 	float TimingForScrollScreen = 0.03;
 
@@ -77,25 +88,41 @@ protected:
 	float RotateSpeed = 1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float KeyRotateSpeed = 0.2;
+	
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float ZoomHeightDiffMin = 2000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomStep = 5000.f;
+	float ZoomHeightDiffMax = 12000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomMin = 20000.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomMinOffset = 2000.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomMax = 50000.f;
+	float ZoomHeightStep = 1000.f;*/
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float InitArmLength = 30000.0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float CameraVDistMin = 2000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float CameraVDistMax = 12000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float VerticalZoomStep = 1000.f;
+
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float CameraHDistMin = 2000.f;*/
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraLagSpeed = 10.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraZoomSpeed = 10.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float ViewPitchMax = -60.0;
+	float ViewPitchMax = -20.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float ViewPitchMin = -80.0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
+	float AdjustPitch = -80.0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
+	float AdjustPitchStep = -10.0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float InitCameraPosZ = 10000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
+	float InitPitchDegree = -50.0;
 
 public:
 	// Sets default values for this pawn's properties
@@ -104,7 +131,11 @@ public:
 private:
 	void BindDelegate();
 
+	bool InitGameInstance();
 	bool InitCamera();
+
+	void SetCamerPitchDegree(float Degree);
+	float GetCameraPitchDegree();
 
 	UFUNCTION()
 	void OnCameraMove(const FInputActionValue& Value);
@@ -124,22 +155,28 @@ private:
 	UFUNCTION()
 	void OnTerrainInfo();
 	void FindActors(TSubclassOf<AActor> ActorClass, TArray<AActor*>& Actors);
-	void CalZoomMin();
+	UFUNCTION()
+	void OnTerrainMeshDone();
 
 	UFUNCTION()
 	void OnScrollScreen();
 
-	void Scroll();
-	void ScrollLeft();
-	void ScrollRight();
-	void ScrollUp();
-	void ScrollDown();
+	bool Scroll();
+	bool ScrollLeft();
+	bool ScrollRight();
+	bool ScrollUp();
+	bool ScrollDown();
 
 	void Move(FVector2D MouseMov);
 	void KeyMove(FVector2D KeyMov);
 	void OffsetByVector(FVector offset, float scalar);
 
 	void ChangeSpringArm(float DeltaTime);
+	void AdjustCameraPitch(float& PitchValue);
+	void AdjustCamera(float OffsetZ = 0.f);
+
+	void GetCameraNoLagPosition(FVector& Pos);
+	float GetPitchScale();
 
 protected:
 	// Called when the game starts or when spawned

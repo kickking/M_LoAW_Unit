@@ -148,7 +148,7 @@ bool AGameGridGenerator::GetGameInstance()
 	UWorld* world = GetWorld();
 	if (world) {
 		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
-		if (pGI && pGI->hasGameGridLoaded) {
+		if (pGI && pGI->IsGameGridLoaded) {
 			return true;
 		}
 	}

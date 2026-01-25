@@ -63,5 +63,5 @@ bool ATerrainGridLoader::PointIndicesContains(FIntPoint Point)
 
 void ATerrainGridLoader::DoWorkFlowDone()
 {
-	pGI->hasTerrainGridLoaded = true;
+	pGI->IsTerrainGridLoaded = true;
 }

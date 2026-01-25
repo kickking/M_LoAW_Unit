@@ -10,6 +10,9 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "EnhancedInputSubsystems.h"
+#include "M_LoAW_GridData/Public/GridDataGameInstance.h"
+#include "Kismet/KismetMaterialLibrary.h"
+//#include "Math/RotationMatrix.h"
 
 DEFINE_LOG_CATEGORY(TerrainCamera);
 
@@ -35,20 +38,36 @@ void ATerrainCamera::BindDelegate()
 {
 	TerrainInputDelegate.BindUFunction(Cast<UObject>(this), TEXT("OnTerrainInput"));
 	TerrainInfoDelegate.BindUFunction(Cast<UObject>(this), TEXT("OnTerrainInfo"));
-	ScrollScreenDelegate.BindUFunction(Cast<UObject>(this), TEXT("OnScrollScreen"));
+	TerrainMeshDoneDelegate.BindUFunction(Cast<UObject>(this), TEXT("OnTerrainMeshDone"));
+}
+
+bool ATerrainCamera::InitGameInstance()
+{
+	UWorld* world = GetWorld();
+	if (world) {
+		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
+		if (pGI) {
+			return true;
+		}
+	}
+	return false;
 }
 
 bool ATerrainCamera::InitCamera()
 {
-	APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
 	if (PlayerController) {
+
 		CameraSpringArm->bUsePawnControlRotation = true;
-		CameraSpringArm->TargetArmLength = InitArmLength;
 		CameraSpringArm->bEnableCameraLag = true;
 		CameraSpringArm->bEnableCameraRotationLag = true;
 		CameraSpringArm->CameraLagSpeed = CameraLagSpeed;
 
-		PlayerController->RotationInput.Pitch = PI / 180.0 * FMath::Abs(ViewPitchMax);
+		CurrentPosZ = InitCameraPosZ;
+		float InitArmLength = CurrentPosZ / FMath::Sin(-FMath::DegreesToRadians(InitPitchDegree));
+		CameraSpringArm->TargetArmLength = InitArmLength;
+
+		SetCamerPitchDegree(InitPitchDegree);
+
 		PlayerController->PlayerCameraManager->ViewPitchMax = ViewPitchMax;
 		PlayerController->PlayerCameraManager->ViewPitchMin = ViewPitchMin;
 
@@ -58,45 +77,103 @@ bool ATerrainCamera::InitCamera()
 	return false;
 }
 
+void ATerrainCamera::SetCamerPitchDegree(float Degree)
+{
+	if (PlayerController) {
+		FRotator NewRotation = PlayerController->GetControlRotation();
+		NewRotation.Pitch = Degree;
+		CameraSpringArm->bEnableCameraRotationLag = false;
+		PlayerController->SetControlRotation(NewRotation);
+		CameraSpringArm->bEnableCameraRotationLag = true;
+	}
+}
+
+float ATerrainCamera::GetCameraPitchDegree()
+{
+	float Pitch = 0.0;
+	if (PlayerController) {
+		FRotator Rotation = PlayerController->GetControlRotation();
+		Pitch = Rotation.Pitch;
+		Pitch = Pitch > 0 ? Pitch - 360.f : Pitch;
+	}
+	return Pitch;
+}
+
+
 void ATerrainCamera::OnCameraMove(const FInputActionValue& Value)
 {
-	if (pTI != nullptr) {
-		if (pTI->IsLeftHold()) {
-			Move(Value.Get<FVector2D>());
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (pTI && pTI->IsLeftHold()) {
+			if (!SpringArmIsChanging && !AdjustCameraFlag) {
+				Move(Value.Get<FVector2D>());
+				AdjustCamera();
+			}
 		}
 	}
 }
 
 void ATerrainCamera::OnCameraKeyMove(const FInputActionValue& Value)
 {
-	KeyMove(Value.Get<FVector2D>());
-}
-
-void ATerrainCamera::OnCameraRotate(const FInputActionValue& Value)
-{
-	if (pTI != nullptr) {
-		if (pTI->IsRightHold()) {
-			FVector2D Axis2D = Value.Get<FVector2D>();
-			AddControllerYawInput(Axis2D.X * RotateSpeed);
-			AddControllerPitchInput(-Axis2D.Y * RotateSpeed);
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (!SpringArmIsChanging && !AdjustCameraFlag) {
+			KeyMove(Value.Get<FVector2D>());
+			AdjustCamera();
 		}
 	}
 }
 
+void ATerrainCamera::OnCameraRotate(const FInputActionValue& Value)
+{
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (pTI && pTI->IsRightHold()) {
+			if (!SpringArmIsChanging && !AdjustCameraFlag) {
+				FVector2D Axis2D = Value.Get<FVector2D>();
+				AddControllerYawInput(Axis2D.X * RotateSpeed);
+				float PitchValue = -Axis2D.Y * RotateSpeed;
+				AdjustCameraPitch(PitchValue);
+				AddControllerPitchInput(PitchValue);
+				AdjustCamera();
+			}
+		}
+	}
+	
+}
+
 void ATerrainCamera::OnCameraKeyRotate(const FInputActionValue& Value)
 {
-	float Axis = Value.Get<float>();
-	AddControllerYawInput(Axis * KeyRotateSpeed);
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (!SpringArmIsChanging && !AdjustCameraFlag) {
+			float Axis = Value.Get<float>();
+			AddControllerYawInput(Axis * KeyRotateSpeed);
+			AdjustCamera();
+		}
+	}
 }
 
 void ATerrainCamera::OnCameraZoomIn(const FInputActionValue& Value)
 {
-	TargetArmLength = FMath::Clamp(CameraSpringArm->TargetArmLength - ZoomStep, ZoomMin, ZoomMax);
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (!SpringArmIsChanging && !AdjustCameraFlag) {
+			float PitchScale = GetPitchScale();
+			AdjustCamera(-VerticalZoomStep * PitchScale);
+		}
+	}
 }
 
 void ATerrainCamera::OnCameraZoomOut(const FInputActionValue& Value)
 {
-	TargetArmLength = FMath::Clamp(CameraSpringArm->TargetArmLength + ZoomStep, ZoomMin, ZoomMax);
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (!SpringArmIsChanging && !AdjustCameraFlag) {
+			float PitchScale = GetPitchScale();
+			AdjustCamera(VerticalZoomStep * PitchScale);
+		}
+	}
 }
 
 void ATerrainCamera::OnTerrainInput()
@@ -118,11 +195,10 @@ void ATerrainCamera::OnTerrainInfo()
 	FindActors(ATerrainGenerator::StaticClass(), FoundActors);
 	if (FoundActors.Num() == 1) {
 		pTG = Cast<ATerrainGenerator>(FoundActors[0]);
-		if (pTG->IsWorkFlowStepDone(Enum_TerrainGeneratorState::InitWorkflow)) {
+		if (pTG && pTG->IsWorkFlowStepDone(Enum_TerrainGeneratorState::InitWorkflow)) {
 			BoundaryMin.Set(-BoundaryScalar * pTG->GetSize(), -BoundaryScalar * pTG->GetSize(), -1);
 			BoundaryMax.Set(BoundaryScalar * pTG->GetSize(), BoundaryScalar * pTG->GetSize(), 1);
 			AltitudeMultiplier = pTG->GetTileAltitudeMultiplier();
-			CalZoomMin();
 		}
 		else {
 			FTimerHandle TimerHandle;
@@ -143,33 +219,50 @@ void ATerrainCamera::FindActors(TSubclassOf<AActor> ActorClass, TArray<AActor*>&
 	}
 }
 
-void ATerrainCamera::CalZoomMin()
+void ATerrainCamera::OnTerrainMeshDone()
 {
-	float CameraArmLenMin = AltitudeMultiplier / FMath::Sin(PI / 180.0 * FMath::Abs(ViewPitchMax));
-	ZoomMin = ZoomMin > (CameraArmLenMin + ZoomMinOffset) ? ZoomMin : CameraArmLenMin;
-
-	APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
-	if (PlayerController && InitArmLength < ZoomMin) {
-		CameraSpringArm->TargetArmLength = ZoomMin;
+	if (pTG) {
+		if (pTG->IsWorkFlowStepDone(Enum_TerrainGeneratorState::DrawLandMesh)) {
+			AdjustCamera();
+		}
+		else {
+			FTimerHandle TimerHandle;
+			GetWorldTimerManager().SetTimer(TimerHandle, TerrainMeshDoneDelegate, TimingForWaitTerrainMesh, false);
+		}
 	}
-
+	else {
+		UE_LOG(TerrainCamera, Warning, TEXT("OnTerrainMeshDone error!"));
+	}
 }
 
 void ATerrainCamera::OnScrollScreen()
 {
-	Scroll();
+	if (pGI && pGI->IsGameLoaded)
+	{
+		if (pTI && !pTI->IsLeftHold() && !pTI->IsRightHold())
+		{
+			if (SpringArmIsChanging && !AdjustCameraFlag) {
+				if (Scroll()) {
+					AdjustCamera();
+				}
+			}
+		}
+	}
 }
 
-void ATerrainCamera::Scroll()
+bool ATerrainCamera::Scroll()
 {
-	ScrollLeft();
-	ScrollRight();
-	ScrollUp();
-	ScrollDown();
+	bool ret = false;
+	if (ScrollLeft() || ScrollRight() || ScrollUp() || ScrollDown())
+	{
+		ret = true;
+	}
+	return ret;
 }
 
-void ATerrainCamera::ScrollLeft()
+bool ATerrainCamera::ScrollLeft()
 {
+	bool ret = false;
 	if (ULocalPlayer* LocalPlayer = Cast<APlayerController>(GetController())->GetLocalPlayer()) {
 		FVector2D MousePos;
 		if (LocalPlayer->ViewportClient->GetMousePosition(MousePos)) {
@@ -180,13 +273,16 @@ void ATerrainCamera::ScrollLeft()
 			value = 1.f - value;
 			if (value > 0.f) {
 				OffsetByVector(FVector(0.f, size.X / size.Y * -ScrollSpeedRatio, 0.f), ScrollScalar);
+				ret = true;
 			}
 		}
 	}
+	return ret;
 }
 
-void ATerrainCamera::ScrollRight()
+bool ATerrainCamera::ScrollRight()
 {
+	bool ret = false;
 	if (ULocalPlayer* LocalPlayer = Cast<APlayerController>(GetController())->GetLocalPlayer()) {
 		FVector2D MousePos;
 		if (LocalPlayer->ViewportClient->GetMousePosition(MousePos)) {
@@ -196,13 +292,16 @@ void ATerrainCamera::ScrollRight()
 			value = UKismetMathLibrary::FClamp(value, 0.f, 1.f);
 			if (value > 0.f) {
 				OffsetByVector(FVector(0.f, size.X / size.Y * ScrollSpeedRatio, 0.f), ScrollScalar);
+				ret = true;
 			}
 		}
 	}
+	return ret;
 }
 
-void ATerrainCamera::ScrollUp()
+bool ATerrainCamera::ScrollUp()
 {
+	bool ret = false;
 	if (ULocalPlayer* LocalPlayer = Cast<APlayerController>(GetController())->GetLocalPlayer()) {
 		FVector2D MousePos;
 		if (LocalPlayer->ViewportClient->GetMousePosition(MousePos)) {
@@ -213,13 +312,16 @@ void ATerrainCamera::ScrollUp()
 			value = 1.f - value;
 			if (value > 0.f) {
 				OffsetByVector(FVector(1.f, 0.f, 0.f), ScrollScalar);
+				ret = true;
 			}
 		}
 	}
+	return ret;
 }
 
-void ATerrainCamera::ScrollDown()
+bool ATerrainCamera::ScrollDown()
 {
+	bool ret = false;
 	if (ULocalPlayer* LocalPlayer = Cast<APlayerController>(GetController())->GetLocalPlayer()) {
 		FVector2D MousePos;
 		if (LocalPlayer->ViewportClient->GetMousePosition(MousePos)) {
@@ -229,9 +331,11 @@ void ATerrainCamera::ScrollDown()
 			value = UKismetMathLibrary::FClamp(value, 0.f, 1.f);
 			if (value > 0.f) {
 				OffsetByVector(FVector(-1.f, 0.f, 0.f), ScrollScalar);
+				ret = true;
 			}
 		}
 	}
+	return ret;
 }
 
 void ATerrainCamera::Move(FVector2D MouseMov)
@@ -255,28 +359,108 @@ void ATerrainCamera::OffsetByVector(FVector offset, float scalar)
 
 void ATerrainCamera::ChangeSpringArm(float DeltaTime)
 {
-	if (TargetArmLength > 0 && CameraSpringArm->TargetArmLength != TargetArmLength)
+	if (TargetArmLength > 0.f && CameraSpringArm->TargetArmLength != TargetArmLength)
 	{
 		CameraSpringArm->TargetArmLength = FMath::FInterpTo(CameraSpringArm->TargetArmLength,
 			TargetArmLength,
 			DeltaTime,
 			CameraZoomSpeed);
+
+		SpringArmIsChanging = true;
+	}
+	SpringArmIsChanging = false;
+}
+
+void ATerrainCamera::AdjustCameraPitch(float& PitchValue)
+{
+	if (pTG && !SpringArmIsChanging)
+	{
+		FVector CameraPos;
+		GetCameraNoLagPosition(CameraPos);
+		FVector2D Pos2D(CameraPos.X, CameraPos.Y);
+		FVector LocV;
+
+		if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, LocV))
+		{
+			float PitchDegree = GetCameraPitchDegree();
+			if (PitchValue < 0.f && LocV.Z > 1.f && PitchDegree <= AdjustPitch)
+			{
+				PitchValue = 0.f;
+			}
+		}
 	}
 }
+
+void ATerrainCamera::AdjustCamera(float OffsetZ)
+{
+	AdjustCameraFlag = true;
+	if (pTG && !SpringArmIsChanging) {
+		FVector CameraPos;
+		GetCameraNoLagPosition(CameraPos);
+		FVector2D Pos2D(CameraPos.X, CameraPos.Y);
+		FVector LocV;
+		float AdjustPitchRadian = -FMath::DegreesToRadians(AdjustPitch);
+		float PitchScale = GetPitchScale();
+		if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, LocV))
+		{
+			float VZ = LocV.Z > 0.f ? LocV.Z : 0.f;
+			float Dist = CameraPos.Z - VZ;
+			float DistNew = Dist + OffsetZ;
+			float PitchDegree = GetCameraPitchDegree();
+			if (DistNew < CameraVDistMin * PitchScale && OffsetZ == 0.f && PitchDegree > AdjustPitch)
+			{
+				PitchDegree += AdjustPitchStep;
+				PitchDegree = PitchDegree > AdjustPitch ? PitchDegree : AdjustPitch;
+				SetCamerPitchDegree(PitchDegree);
+				GetCameraNoLagPosition(CameraPos);
+				Pos2D.Set(CameraPos.X, CameraPos.Y);
+				if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, LocV)) {
+					VZ = LocV.Z > 0.f ? LocV.Z : 0.f;
+				}
+				PitchScale = GetPitchScale();
+				Dist = CameraPos.Z - VZ;
+				DistNew = Dist;
+			}
+			DistNew = FMath::Clamp<float>(DistNew, CameraVDistMin * PitchScale, CameraVDistMax * PitchScale);
+			if (FMath::Abs<float>(Dist - DistNew) > 1.0) {
+				TargetArmLength = (DistNew + VZ) / PitchScale;
+				if (OffsetZ == 0.f) {
+					CameraSpringArm->TargetArmLength = TargetArmLength;
+				}
+			}
+		}
+	}
+	AdjustCameraFlag = false;
+}
+
+void ATerrainCamera::GetCameraNoLagPosition(FVector& Pos)
+{
+	FRotator Rot = GetControlRotation();
+	FVector ArmDir = FRotationMatrix(Rot).GetScaledAxis(EAxis::X);
+	FVector PawnLoc = GetActorLocation();
+	Pos = PawnLoc - ArmDir * CameraSpringArm->TargetArmLength;
+}
+
+float ATerrainCamera::GetPitchScale()
+{
+	float PicthRadian = -FMath::DegreesToRadians(GetControlRotation().Pitch);
+	return FMath::Sin(PicthRadian);
+}
+
 
 // Called when the game starts or when spawned
 void ATerrainCamera::BeginPlay()
 {
 	Super::BeginPlay();
 
-	APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
+	PlayerController = GetWorld()->GetFirstPlayerController();
 	if (!PlayerController) {
 		UE_LOG(TerrainCamera, Warning, TEXT("AutoReceiveInput disabled."));
 		return;
 	}
 	PlayerController->SetViewTargetWithBlend(this);
 
-	if (!InitCamera()) {
+	if (!InitCamera() || !InitGameInstance()) {
 		UE_LOG(TerrainCamera, Warning, TEXT("BeginPlay error!"));
 		return;
 	}
@@ -285,8 +469,8 @@ void ATerrainCamera::BeginPlay()
 	GetWorldTimerManager().SetTimer(TimerHandleTI, TerrainInputDelegate, TimingForWaitTerrain, false);
 	FTimerHandle TimerHandleTG;
 	GetWorldTimerManager().SetTimer(TimerHandleTG, TerrainInfoDelegate, TimingForWaitTerrain, false);
-	FTimerHandle TimerHandleSS;
-	GetWorldTimerManager().SetTimer(TimerHandleSS, ScrollScreenDelegate, TimingForScrollScreen, true);
+	FTimerHandle TimerHandleTM;
+	GetWorldTimerManager().SetTimer(TimerHandleTM, TerrainMeshDoneDelegate, TimingForWaitTerrainMesh, false);
 	
 }
 
@@ -295,6 +479,7 @@ void ATerrainCamera::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	ChangeSpringArm(DeltaTime);
+	OnScrollScreen();
 }
 
 // Called to bind functionality to input
