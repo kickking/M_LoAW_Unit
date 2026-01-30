@@ -62,8 +62,6 @@ bool ATerrainCamera::InitCamera()
 		CameraSpringArm->bEnableCameraRotationLag = true;
 		CameraSpringArm->CameraLagSpeed = CameraLagSpeed;
 
-		CurrentPosZ = InitCameraPosZ;
-		float InitArmLength = CurrentPosZ / FMath::Sin(-FMath::DegreesToRadians(InitPitchDegree));
 		CameraSpringArm->TargetArmLength = InitArmLength;
 
 		SetCamerPitchDegree(InitPitchDegree);
@@ -199,6 +197,9 @@ void ATerrainCamera::OnTerrainInfo()
 			BoundaryMin.Set(-BoundaryScalar * pTG->GetSize(), -BoundaryScalar * pTG->GetSize(), -1);
 			BoundaryMax.Set(BoundaryScalar * pTG->GetSize(), BoundaryScalar * pTG->GetSize(), 1);
 			AltitudeMultiplier = pTG->GetTileAltitudeMultiplier();
+
+			FTimerHandle TimerHandleTM;
+			GetWorldTimerManager().SetTimer(TimerHandleTM, TerrainMeshDoneDelegate, TimingForWaitTerrainMesh, false);
 		}
 		else {
 			FTimerHandle TimerHandle;
@@ -231,7 +232,7 @@ void ATerrainCamera::OnTerrainMeshDone()
 		}
 	}
 	else {
-		UE_LOG(TerrainCamera, Warning, TEXT("OnTerrainMeshDone error!"));
+		UE_LOG(TerrainCamera, Warning, TEXT("Get terrain generator error!"));
 	}
 }
 
@@ -350,7 +351,7 @@ void ATerrainCamera::KeyMove(FVector2D KeyMov)
 
 void ATerrainCamera::OffsetByVector(FVector offset, float scalar)
 {
-	FVector RotateVec = (CameraSpringArm->TargetArmLength / 100.0 * scalar) * offset;
+	FVector RotateVec = (MoveBase + CameraSpringArm->TargetArmLength * scalar) * offset;
 	FRotator Rotator = FRotator(0.0, Camera->GetComponentRotation().Yaw, 0.0);
 	FVector DeltaLoc = Rotator.RotateVector(RotateVec);
 	AddActorLocalOffset(DeltaLoc);
@@ -376,14 +377,15 @@ void ATerrainCamera::AdjustCameraPitch(float& PitchValue)
 	if (pTG && !SpringArmIsChanging)
 	{
 		FVector CameraPos;
-		GetCameraNoLagPosition(CameraPos);
+		GetCameraNoLagPosition(CameraPos, PitchValue);
 		FVector2D Pos2D(CameraPos.X, CameraPos.Y);
 		FVector LocV;
-
+		float PitchScale = GetPitchScale(PitchValue);
 		if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, LocV))
 		{
-			float PitchDegree = GetCameraPitchDegree();
-			if (PitchValue < 0.f && LocV.Z > 1.f && PitchDegree <= AdjustPitch)
+			float VZ = FMath::Max<float>(LocV.Z, 0.f);
+			float Dist = CameraPos.Z - VZ;
+			if (Dist < CameraVDistMin * PitchScale * 0.95)
 			{
 				PitchValue = 0.f;
 			}
@@ -399,7 +401,6 @@ void ATerrainCamera::AdjustCamera(float OffsetZ)
 		GetCameraNoLagPosition(CameraPos);
 		FVector2D Pos2D(CameraPos.X, CameraPos.Y);
 		FVector LocV;
-		float AdjustPitchRadian = -FMath::DegreesToRadians(AdjustPitch);
 		float PitchScale = GetPitchScale();
 		if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, LocV))
 		{
@@ -407,7 +408,7 @@ void ATerrainCamera::AdjustCamera(float OffsetZ)
 			float Dist = CameraPos.Z - VZ;
 			float DistNew = Dist + OffsetZ;
 			float PitchDegree = GetCameraPitchDegree();
-			if (DistNew < CameraVDistMin * PitchScale && OffsetZ == 0.f && PitchDegree > AdjustPitch)
+			if (DistNew < CameraVDistMin * PitchScale && OffsetZ == 0.f && PitchDegree > AdjustPitch && VZ > AdjustPitchStartZ)
 			{
 				PitchDegree += AdjustPitchStep;
 				PitchDegree = PitchDegree > AdjustPitch ? PitchDegree : AdjustPitch;
@@ -433,17 +434,18 @@ void ATerrainCamera::AdjustCamera(float OffsetZ)
 	AdjustCameraFlag = false;
 }
 
-void ATerrainCamera::GetCameraNoLagPosition(FVector& Pos)
+void ATerrainCamera::GetCameraNoLagPosition(FVector& Pos, float PitchOffset)
 {
 	FRotator Rot = GetControlRotation();
+	Rot.Pitch -= FMath::RadiansToDegrees(PitchOffset);
 	FVector ArmDir = FRotationMatrix(Rot).GetScaledAxis(EAxis::X);
 	FVector PawnLoc = GetActorLocation();
 	Pos = PawnLoc - ArmDir * CameraSpringArm->TargetArmLength;
 }
 
-float ATerrainCamera::GetPitchScale()
+float ATerrainCamera::GetPitchScale(float Offset)
 {
-	float PicthRadian = -FMath::DegreesToRadians(GetControlRotation().Pitch);
+	float PicthRadian = -(FMath::DegreesToRadians(GetControlRotation().Pitch) - Offset);
 	return FMath::Sin(PicthRadian);
 }
 
@@ -453,6 +455,16 @@ void ATerrainCamera::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (InitGameInstance()) {
+		if (!pGI->IsGameGridLoaded) {
+			return;
+		}
+	}
+	else {
+		UE_LOG(TerrainCamera, Warning, TEXT("Get game instance error!"));
+		return;
+	}
+
 	PlayerController = GetWorld()->GetFirstPlayerController();
 	if (!PlayerController) {
 		UE_LOG(TerrainCamera, Warning, TEXT("AutoReceiveInput disabled."));
@@ -460,8 +472,8 @@ void ATerrainCamera::BeginPlay()
 	}
 	PlayerController->SetViewTargetWithBlend(this);
 
-	if (!InitCamera() || !InitGameInstance()) {
-		UE_LOG(TerrainCamera, Warning, TEXT("BeginPlay error!"));
+	if (!InitCamera()) {
+		UE_LOG(TerrainCamera, Warning, TEXT("InitCamera error!"));
 		return;
 	}
 
@@ -469,9 +481,6 @@ void ATerrainCamera::BeginPlay()
 	GetWorldTimerManager().SetTimer(TimerHandleTI, TerrainInputDelegate, TimingForWaitTerrain, false);
 	FTimerHandle TimerHandleTG;
 	GetWorldTimerManager().SetTimer(TimerHandleTG, TerrainInfoDelegate, TimingForWaitTerrain, false);
-	FTimerHandle TimerHandleTM;
-	GetWorldTimerManager().SetTimer(TimerHandleTM, TerrainMeshDoneDelegate, TimingForWaitTerrainMesh, false);
-	
 }
 
 // Called every frame

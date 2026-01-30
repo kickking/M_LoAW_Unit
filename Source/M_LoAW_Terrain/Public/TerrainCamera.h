@@ -34,7 +34,6 @@ private:
 	bool SpringArmIsChanging = false;
 	bool AdjustCameraFlag = false;
 
-	float CurrentPosZ = 0.f;
 	FVector PreCameraPos = FVector(0.f);
 
 protected:
@@ -81,30 +80,22 @@ protected:
 	float ScrollDownLimitation = 0.99;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float MoveScalar = 2.5;
+	float MoveBase = 70.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float KeyMoveScalar = 1.f;
+	float MoveScalar = 0.01;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float KeyMoveScalar = 0.005;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float RotateSpeed = 1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float KeyRotateSpeed = 0.2;
 	
-	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomHeightDiffMin = 2000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomHeightDiffMax = 12000.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float ZoomHeightStep = 1000.f;*/
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraVDistMin = 2000.f;
+	float CameraVDistMin = 3000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float CameraVDistMax = 12000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float VerticalZoomStep = 1000.f;
-
-	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraHDistMin = 2000.f;*/
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraLagSpeed = 10.0;
@@ -118,9 +109,11 @@ protected:
 	float AdjustPitch = -80.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float AdjustPitchStep = -10.0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
+	float AdjustPitchStartZ = 1000.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float InitCameraPosZ = 10000.f;
+	float InitArmLength = 10000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float InitPitchDegree = -50.0;
 
@@ -175,8 +168,8 @@ private:
 	void AdjustCameraPitch(float& PitchValue);
 	void AdjustCamera(float OffsetZ = 0.f);
 
-	void GetCameraNoLagPosition(FVector& Pos);
-	float GetPitchScale();
+	void GetCameraNoLagPosition(FVector& Pos, float PitchOffset = 0.f);
+	float GetPitchScale(float Offset = 0.f);
 
 protected:
 	// Called when the game starts or when spawned

@@ -28,6 +28,8 @@ public:
 	bool IsTerrainGridLoaded = false;
 
 	UPROPERTY(BlueprintReadWrite)
+	bool IsGridDataLoaded = false;
+	UPROPERTY(BlueprintReadWrite)
 	bool IsGameLoaded = false;
 	
 };

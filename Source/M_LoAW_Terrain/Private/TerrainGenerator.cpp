@@ -23,11 +23,13 @@ ATerrainGenerator::ATerrainGenerator()
 	TerrainMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMesh"));
 	this->SetRootComponent(TerrainMesh);
 	TerrainMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TerrainMesh->SetRenderCustomDepth(true);
 
 	WaterMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("WaterMesh"));
 	WaterMesh->SetupAttachment(TerrainMesh);
 	WaterMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	WaterMesh->SetWorldLocation(FVector(0.0, 0.0, -1.0));
+	WaterMesh->SetRenderCustomDepth(true);
 
 	BindDelegate();
 }
