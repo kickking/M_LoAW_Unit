@@ -2,11 +2,13 @@
 
 
 #include "TroopBase.h"
+#include "Components/SphereComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
 #include "UnitStructDefine.h"
 #include "Components/DecalComponent.h"
+#include "UnitInput.h"
 
 DEFINE_LOG_CATEGORY(TroopBase);
 
@@ -17,12 +19,16 @@ ATroopBase::ATroopBase()
 	PrimaryActorTick.bCanEverTick = false;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
+	TroopSphere = CreateDefaultSubobject<USphereComponent>(TEXT("TroopSphere"));
+	this->SetRootComponent(TroopSphere);
+	TroopSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TroopSphere->SetCollisionResponseToChannel(ECollisionChannel::COLLISION_UNITSELECT, ECR_Block);
+	TroopSphere->InitSphereRadius(100.0f);
+
 	TroopMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("TroopMesh"));
-	this->SetRootComponent(TroopMesh);
-	TroopMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TroopMesh->SetupAttachment(TroopSphere);
 	TroopMesh->SetReceivesDecals(false);
 	TroopMesh->bRenderCustomDepth = true;
-	TroopMesh->CustomDepthStencilValue = StencilValueForTroopOutLine;
 
 	/*SelectedIndicatorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SelectedIndicatorMesh"));
 	SelectedIndicatorMesh->SetupAttachment(TroopMesh);
@@ -32,7 +38,7 @@ ATroopBase::ATroopBase()
 	SelectedIndicatorMesh->SetReceivesDecals(true);*/
 
 	SelectedIndicatorDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("SelectedIndicatorDecal"));
-	SelectedIndicatorDecal->SetupAttachment(TroopMesh);
+	SelectedIndicatorDecal->SetupAttachment(TroopSphere);
 }
 
 // Called when the game starts or when spawned
@@ -49,10 +55,11 @@ void ATroopBase::Init()
 		return;
 	}
 	
-	if (!InitTroopAttribute()) {
+	if (!InitTroopAttributes()) {
 		return;
 	}
 
+	InitTroopSphere();
 	InitTroopMesh();
 	InitIndicatorDecal();
 	//CreateIndicatorPlane();
@@ -71,7 +78,7 @@ bool ATroopBase::GetGameInstance()
 	return false;
 }
 
-bool ATroopBase::InitTroopAttribute()
+bool ATroopBase::InitTroopAttributes()
 {
 	if (TroopAttributeTable)
 	{
@@ -80,7 +87,7 @@ bool ATroopBase::InitTroopAttribute()
 			FName RowName;
 			if (GetTroopTypesAsFName(TroopType, RowName))
 			{
-				TroopAttribute = TroopAttributeTable->FindRow<FStructTroopAttributes>(RowName, TEXT(""));
+				TroopAttributes = TroopAttributeTable->FindRow<FStructTroopAttributes>(RowName, TEXT(""));
 				return true;
 			}
 		}
@@ -88,33 +95,70 @@ bool ATroopBase::InitTroopAttribute()
 	return false;
 }
 
+void ATroopBase::InitTroopSphere()
+{
+	float Radius = CalGridCenterDist();
+	TroopSphere->SetSphereRadius(Radius);
+
+	//TroopSphere->bHiddenInGame = false;
+}
+
 void ATroopBase::InitTroopMesh()
 {
 	FVector Extent = TroopMesh->Bounds.GetBox().GetExtent();
 	float LongSide = FMath::Max(Extent.X, Extent.Y);
 
-	int32 Size = TroopAttribute->MapSize;
-	int32 TileSize = pGI->GameGridParam.TileSize;
-
-	float SideLength = (FMath::Sqrt(3.0) / 2.0 + (float)(Size - 1) * FMath::Sqrt(3.0)) * TileSize;
+	float SideLength = CalGridSideLength();
 	float Scale = SideLength / LongSide;
 
-	TroopMesh->SetWorldScale3D(FVector(Scale));
+	Scale *= TroopScale;
+
+	TroopMesh->SetRelativeScale3D(FVector(Scale));
+	TroopMesh->SetCustomDepthStencilValue(-1);
 
 }
 
 void ATroopBase::InitIndicatorDecal()
 {
-	FVector Extent = SelectedIndicatorDecal->Bounds.GetBox().GetExtent();
+	float SideLength = CalGridSideLength();
 
-	int32 Size = TroopAttribute->MapSize;
-	int32 TileSize = pGI->GameGridParam.TileSize;
-
-	float SideLength = (FMath::Sqrt(3.0) / 2.0 + (float)(Size - 1) * FMath::Sqrt(3.0)) * TileSize;
-	FVector Scale(SideLength / Extent.X, SideLength / Extent.Y, SideLength / Extent.Z);
-
-	SelectedIndicatorDecal->SetWorldScale3D(Scale);
+	SelectedIndicatorDecal->DecalSize.Set(SideLength, SideLength, SideLength);
 	SelectedIndicatorDecal->SetRelativeRotation(FRotator(90.0, 0.0, 0.0));
+	SelectedIndicatorDecal->SetHiddenInGame(!IsSelected);
+
+	SelectedIndicatorDecal->SetVisibleFlag(false);
+}
+
+float ATroopBase::CalGridCenterDist()
+{
+	float Dist = 0.f;
+	if (TroopAttributes && pGI)
+	{
+		int32 Size = TroopAttributes->MapSize;
+		float TileSize = pGI->GameGridParam.TileSize;
+		if (Size == 1)
+		{
+			Dist = FMath::Sqrt(3.0) / 2.0 * TileSize;
+		}
+		else if (Size > 1)
+		{
+			Dist = (float)(Size - 1) * FMath::Sqrt(3.0) * TileSize;
+		}
+	}
+	return Dist;
+}
+
+float ATroopBase::CalGridSideLength()
+{
+	float Length = 0.f;
+	if (TroopAttributes && pGI)
+	{
+		int32 Size = TroopAttributes->MapSize;
+		float TileSize = pGI->GameGridParam.TileSize;
+
+		Length = (FMath::Sqrt(3.0) / 2.0 + (float)(Size - 1) * FMath::Sqrt(3.0)) * TileSize;
+	}
+	return Length;
 }
 
 //void ATroopBase::CreateIndicatorPlane()
@@ -128,7 +172,7 @@ void ATroopBase::InitIndicatorDecal()
 
 //void ATroopBase::CreateIndicatorVerticesAndUVs()
 //{
-//	int32 Size = TroopAttribute->MapSize;
+//	int32 Size = TroopAttributes->MapSize;
 //	int32 TileSize = pGI->GameGridParam.TileSize;
 //
 //	float SideLength = (FMath::Sqrt(3.0) / 2.0 + (float)(Size - 1) * FMath::Sqrt(3.0)) * TileSize;
@@ -198,6 +242,21 @@ void ATroopBase::Tick(float DeltaTime)
 void ATroopBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+}
+
+void ATroopBase::SelectUnit(const bool Select)
+{
+	IsSelected = Select;
+	if (IsSelected)
+	{
+		TroopMesh->SetCustomDepthStencilValue(StencilValueForTroopOutLine);
+	}
+	else
+	{
+		TroopMesh->SetCustomDepthStencilValue(-1);
+	}
+	SelectedIndicatorDecal->SetHiddenInGame(!IsSelected);
 
 }
 

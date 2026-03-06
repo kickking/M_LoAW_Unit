@@ -3,6 +3,7 @@
 #pragma once
 
 #include "UnitEnumDefine.h"
+#include "UnitSelectableInterface.h"
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
@@ -11,10 +12,13 @@
 DECLARE_LOG_CATEGORY_EXTERN(TroopBase, Log, All);
 
 UCLASS()
-class M_LOAW_UNIT_API ATroopBase : public APawn
+class M_LOAW_UNIT_API ATroopBase : public APawn, public IUnitSelectableInterface
 {
 	GENERATED_BODY()
 private:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Collision", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class USphereComponent> TroopSphere;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class USkeletalMeshComponent> TroopMesh;
 
@@ -40,7 +44,15 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Data", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UDataTable> TroopAttributeTable;
 
-	TObjectPtr<struct FStructTroopAttributes> TroopAttribute;
+	TObjectPtr<struct FStructTroopAttributes> TroopAttributes;
+
+	bool IsSelected = false;
+
+	int32 OccGameGridIndex = -1;
+
+protected:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Param")
+	float TroopScale = 1.f;
 
 public:
 	// Sets default values for this pawn's properties
@@ -53,9 +65,13 @@ protected:
 private:
 	void Init();
 	bool GetGameInstance();
-	bool InitTroopAttribute();
+	bool InitTroopAttributes();
+	void InitTroopSphere();
 	void InitTroopMesh();
 	void InitIndicatorDecal();
+
+	float CalGridCenterDist();
+	float CalGridSideLength();
 
 	/*void CreateIndicatorPlane();
 	void CreateIndicatorVerticesAndUVs();
@@ -72,5 +88,24 @@ public:
 
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+public:
+	void SelectUnit(const bool Select) override;
+	//FORCEINLINE bool IsSelectUnit() override { return IsSelected; }
+
+	FORCEINLINE TObjectPtr<struct FStructTroopAttributes> GetTroopAttributes()
+	{
+		return TroopAttributes;
+	}
+
+	FORCEINLINE void SetOGGIndex(int32 Index)
+	{
+		OccGameGridIndex = Index;
+	}
+
+	FORCEINLINE int32 GetOGGIndex()
+	{
+		return OccGameGridIndex;
+	}
 
 };

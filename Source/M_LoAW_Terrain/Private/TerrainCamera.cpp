@@ -102,7 +102,7 @@ void ATerrainCamera::OnCameraMove(const FInputActionValue& Value)
 {
 	if (pGI && pGI->IsGameLoaded)
 	{
-		if (pTI && pTI->IsLeftHold()) {
+		if (pTI && pTI->IsLeftHold() && !pTI->IsMouseMoveBlock()) {
 			if (!SpringArmIsChanging && !AdjustCameraFlag) {
 				Move(Value.Get<FVector2D>());
 				AdjustCamera();
@@ -126,7 +126,7 @@ void ATerrainCamera::OnCameraRotate(const FInputActionValue& Value)
 {
 	if (pGI && pGI->IsGameLoaded)
 	{
-		if (pTI && pTI->IsRightHold()) {
+		if (pTI && pTI->IsRightHold() && !pTI->IsMouseMoveBlock()) {
 			if (!SpringArmIsChanging && !AdjustCameraFlag) {
 				FVector2D Axis2D = Value.Get<FVector2D>();
 				AddControllerYawInput(Axis2D.X * RotateSpeed);
@@ -242,7 +242,7 @@ void ATerrainCamera::OnScrollScreen()
 	{
 		if (pTI && !pTI->IsLeftHold() && !pTI->IsRightHold())
 		{
-			if (SpringArmIsChanging && !AdjustCameraFlag) {
+			if (!SpringArmIsChanging && !AdjustCameraFlag) {
 				if (Scroll()) {
 					AdjustCamera();
 				}
@@ -448,7 +448,6 @@ float ATerrainCamera::GetPitchScale(float Offset)
 	float PicthRadian = -(FMath::DegreesToRadians(GetControlRotation().Pitch) - Offset);
 	return FMath::Sin(PicthRadian);
 }
-
 
 // Called when the game starts or when spawned
 void ATerrainCamera::BeginPlay()

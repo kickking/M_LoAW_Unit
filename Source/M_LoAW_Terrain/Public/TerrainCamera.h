@@ -67,7 +67,7 @@ protected:
 	float BoundaryScalar = 0.55;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|ScrollScreen")
-	float ScrollScalar = 1.5;
+	float ScrollScalar = 0.01;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|ScrollScreen")
 	float ScrollSpeedRatio = 0.7;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|ScrollScreen")
@@ -82,7 +82,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float MoveBase = 70.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float MoveScalar = 0.01;
+	float MoveScalar = 0.02;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
 	float KeyMoveScalar = 0.005;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")

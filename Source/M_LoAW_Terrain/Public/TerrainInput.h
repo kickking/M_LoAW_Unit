@@ -17,6 +17,7 @@ private:
 	FTimerHandle UpdateMousePosTimerHandle;
 
 	FVector MousePos;
+	FVector2D MouseScreenPosStart;
 
 	class ATerrainGenerator* pTG;
 
@@ -35,6 +36,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Timer")
 	float UpdateMousePosTimerRate = 0.01f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Move")
+	float MouseMoveBlockDist = 10.f;
 
 public:	
 	// Sets default values for this actor's properties
@@ -55,6 +59,8 @@ public:
 	{
 		return RightHold;
 	}
+
+	M_LOAW_TERRAIN_API bool IsMouseMoveBlock();
 
 private:
 	void BindDelegate();

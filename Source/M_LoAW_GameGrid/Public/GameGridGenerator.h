@@ -45,6 +45,8 @@ enum class Enum_GameGridGeneratorState : uint8
 
 	FindGridFlyingIsland,
 
+	SetGridMarksAndCosts,
+
 	AddGridInstances,
 	
 	Done,
@@ -228,6 +230,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tree", meta = (ClampMin = "0.0"))
 	float TTEdgeLevelOnTreeNum = 0.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Pathfinding", meta = (ClampMin = "0"))
+	int32 GridMarkNum = 3;
+
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_CreateGridPoints = 0.1f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -241,9 +247,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddTreeInstances = 0.01f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridAreaBlockLevel = 0.1f;
+	float ProgressWeight_SetGridAreaBlockLevel = 0.15f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridAreaBlockLevelEx = 0.05f;
+	float ProgressWeight_SetGridAreaBlockLevelEx = 0.00f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -251,9 +257,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridBuildingBlockLevelEx = 0.1f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridFlyingBlockLevel = 0.1f;
+	float ProgressWeight_SetGridFlyingBlockLevel = 0.15f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridFlyingBlockLevelEx = 0.05f;
+	float ProgressWeight_SetGridFlyingBlockLevelEx = 0.00f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridFlyingIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -391,6 +397,8 @@ private:
 	bool Find_FBLM_By_FBL3(int32 Index);
 	bool NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
 
+	void SetGridMarksAndCosts();
+
 	void AddGridInstances();
 	void InitAddGridInstances();
 	int32 AddTileInstance(int32 Index);
@@ -404,6 +412,7 @@ private:
 	void AddTileInstanceDataTT(int32 TileIndex, int32 InstanceIndex);
 
 	FVector2D GetPointPosition2D(int32 Index);
+	FVector GetPointPosition(int32 Index);
 	FVector2D GetTileVertexPosition2D(int32 PointIndex, int32 VertexIndex);
 	int32 GetPointNeighborNum(int32 Index);
 	FIntPoint GetPointAxialCoord(int32 Index);
@@ -432,7 +441,39 @@ public:
 		MouseOverShowRadius = Value;
 	}
 
-	void AddMouseOverGrid(Hex& MouseOverHex);
+public:
+	int32 GetHexIndex(Hex& hex);
 
+public:
+	void AddMouseOverGrid(Hex& MouseOverHex);
 	void RemoveMouseOverGrid();
+
+public:
+	bool GetSpawnTroopHexPos(Hex& TroopHex, int32 TroopSize, FVector& Pos);
+	void GetSpawnTroopHexNormal(Hex& TroopHex, FVector& Normal);
+private:
+	bool IsFitTroopSize(int32 Index, int32 TroopSize);
+
+public:
+	void AddTroopHexAreaBlocks(Hex& TroopHex, int32 TroopSize);
+private:
+	void AddTroopHexAreaBlocksL0(int32 Index, int32 TroopSize);
+
+public:
+	void AddTroopHexOutSideAreaBlocks(Hex& TroopHex, int32 TroopSize);
+private:
+	void AddTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize);
+	void AddTroopHexOutSideAreaBlocksRs(int32 Index);
+
+public:
+	void RemoveTroopHexAreaBlocks(int32 TroopIndex, int32 TroopSize);
+private:
+	void RemoveTroopHexFlag(int32 Index, int32 TroopSize);
+	void ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize);
+
+public:
+	void RemoveTroopHexOutSideAreaBlocks(int32 TroopIndex, int32 TroopSize);
+private:
+	void ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize);
+	void ResetTroopHexOutSideAreaBlocksRs(int32 Index);
 };

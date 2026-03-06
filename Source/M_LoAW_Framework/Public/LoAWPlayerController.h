@@ -18,13 +18,19 @@ class M_LOAW_FRAMEWORK_API ALoAWPlayerController : public APlayerController
 	
 private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
-	class UInputMappingContext* CameraInputMappingContext;
+	TObjectPtr<class UInputMappingContext> CameraInputMappingContext;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
-	class UInputMappingContext* TerrainInputMappingContext;
+	TObjectPtr<class UInputMappingContext> TerrainInputMappingContext;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
-	class UInputMappingContext* GameGridInputMappingContext;
+	TObjectPtr<class UInputMappingContext> GameGridInputMappingContext;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UInputMappingContext> UnitInputMappingContext;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UInputMappingContext> TestStuffMappingContext;
 
 public:
 	ALoAWPlayerController();

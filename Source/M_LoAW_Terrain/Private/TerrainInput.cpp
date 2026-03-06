@@ -21,6 +21,23 @@ ATerrainInput::ATerrainInput()
 	BindDelegate();
 }
 
+bool ATerrainInput::IsMouseMoveBlock()
+{
+	bool Ret = false;
+	if (Controller)
+	{
+		FVector2D CurrentPos;
+		if (Controller->GetMousePosition(CurrentPos.X, CurrentPos.Y))
+		{
+			float Dist = FVector2D::Distance(CurrentPos, MouseScreenPosStart);
+			if (Dist < MouseMoveBlockDist) {
+				Ret = true;
+			}
+		}
+	}
+	return Ret;
+}
+
 void ATerrainInput::BindDelegate()
 {
 	UpdateMousePosDelegate.BindUFunction(Cast<UObject>(this), TEXT("UpdateMousePosition"));
@@ -66,6 +83,9 @@ bool ATerrainInput::BindEnchancedInputAction()
 				&ATerrainInput::OnRightHoldStarted);
 			EnhancedInputComp->BindAction(MouseRightHoldAction, ETriggerEvent::Completed, this,
 				&ATerrainInput::OnRightHoldCompleted);
+
+			MouseLeftHoldAction->bConsumeInput = false;
+			MouseRightHoldAction->bConsumeInput = false;
 			return true;
 		}
 		else {
@@ -78,19 +98,38 @@ bool ATerrainInput::BindEnchancedInputAction()
 
 bool ATerrainInput::IsMouseClick()
 {
-	FVector location, direction;
-	Controller->DeprojectMousePositionToWorld(location, direction);
+	bool isHit = false;
+	if (Controller)
+	{
+		FVector location, direction;
+		Controller->DeprojectMousePositionToWorld(location, direction);
 
-	FHitResult result;
-	FCollisionQueryParams params;
-	bool isHit = pTG->GetTerrainMesh()->LineTraceComponent(result, location, HoldTraceLength * direction + location,
-		params);
+		FHitResult result;
+		FCollisionQueryParams params;
+		isHit = pTG->GetTerrainMesh()->LineTraceComponent(result, location, HoldTraceLength * direction + location,
+			params);
+	}
+	
 	return isHit;
+
+	/*bool isHit = false;
+	if (Controller)
+	{
+		FHitResult result;
+		Controller->GetHitResultUnderCursor(ECollisionChannel::ECC_Camera, false, result);
+		AActor* SelectActor = result.GetActor();
+		if (SelectActor)
+		{
+			UE_LOG(LogTemp, Display, TEXT("SelectActor=%s"), *SelectActor->GetName());
+		}
+	}
+	return isHit;*/
 }
 
 void ATerrainInput::OnLeftHoldStarted(const FInputActionValue& Value)
 {
 	if (IsMouseClick()) {
+		Controller->GetMousePosition(MouseScreenPosStart.X, MouseScreenPosStart.Y);
 		LeftHold = true;
 		RightHold = false;
 	}
@@ -106,6 +145,7 @@ void ATerrainInput::OnLeftHoldCompleted(const FInputActionValue& Value)
 void ATerrainInput::OnRightHoldStarted(const FInputActionValue& Value)
 {
 	if (IsMouseClick()) {
+		Controller->GetMousePosition(MouseScreenPosStart.X, MouseScreenPosStart.Y);
 		RightHold = true;
 		LeftHold = false;
 	}

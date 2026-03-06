@@ -83,5 +83,10 @@ struct FStructGameGridPointData
 	UPROPERTY(BlueprintReadOnly)
 	TArray<FStructTreeRecord> TreeRecords = {};
 
+	UPROPERTY(BlueprintReadOnly)
+	int32 InstanceIndex = -1;
+
+	UPROPERTY(BlueprintReadOnly)
+	bool HasTroop = false;
 };
 
