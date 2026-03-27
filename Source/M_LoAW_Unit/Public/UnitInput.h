@@ -20,8 +20,16 @@ private:
 
 	AActor* SelectActor;
 
-	FTimerDynamicDelegate TerrainInputDelegate;
+	TObjectPtr<class UGridDataGameInstance> pGI;
 	TObjectPtr<class ATerrainInput> pTI;
+	TObjectPtr<class AGameGridGenerator> pGG;
+
+	TObjectPtr<class ATroopMovingPath> TestGridMarkPath;
+
+	int32 MouseOverGridIndex = -1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<class ATroopMovingPath> MovingPathClass;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Input")
@@ -40,7 +48,6 @@ public:
 private:
 	bool EnablePlayer();
 	bool BindEnchancedInputAction();
-	void BindDelegate();
 
 	UFUNCTION()
 	void OnUnitSelect(const FInputActionValue& Value);
@@ -48,8 +55,14 @@ private:
 	UFUNCTION()
 	void OnUnitDeSelect(const FInputActionValue& Value);
 
-	UFUNCTION()
-	void OnTerrainInput();
+	bool GetGameInstance();
+	bool GetTerrainInput();
+	bool GetGameGridGenerator();
+
+	void CreateTestPath();
+
+	void CheckMouseOver();
+	void MouseOverGrid(const FVector2D& MousePos);
 
 	void FindActors(TSubclassOf<AActor> ActorClass, TArray<AActor*>& Actors);
 

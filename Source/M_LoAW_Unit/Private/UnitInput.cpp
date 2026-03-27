@@ -6,6 +6,10 @@
 #include "UnitSelectableInterface.h"
 #include "Kismet/GameplayStatics.h"
 #include "M_LoAW_Terrain/Public/TerrainInput.h"
+#include "M_LoAW_GameGrid/Public/GameGridGenerator.h"
+#include "M_LoAW_GridData/Public/GridDataGameInstance.h"
+#include "TroopMovingPath.h"
+#include "M_LoAW_GameGrid/Public/GameGridStructDefine.h"
 
 DEFINE_LOG_CATEGORY(UnitInput);
 
@@ -13,11 +17,10 @@ DEFINE_LOG_CATEGORY(UnitInput);
 AUnitInput::AUnitInput()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
-	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
 
 	AutoReceiveInput = EAutoReceiveInput::Player0;
-	BindDelegate();
 
 }
 
@@ -53,11 +56,6 @@ bool AUnitInput::BindEnchancedInputAction()
 	}
 	UE_LOG(UnitInput, Warning, TEXT("BindEnchancedInputAction error."));
 	return false;
-}
-
-void AUnitInput::BindDelegate()
-{
-	TerrainInputDelegate.BindUFunction(Cast<UObject>(this), TEXT("OnTerrainInput"));
 }
 
 void AUnitInput::OnUnitSelect(const FInputActionValue& Value)
@@ -104,16 +102,92 @@ void AUnitInput::OnUnitDeSelect(const FInputActionValue& Value)
 	}
 }
 
-void AUnitInput::OnTerrainInput()
+bool AUnitInput::GetGameInstance()
+{
+	UWorld* world = GetWorld();
+	if (world) {
+		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
+		if (pGI && pGI->IsGameGridLoaded) {
+			return true;
+		}
+	}
+	UE_LOG(UnitInput, Warning, TEXT("GetGameInstance Error!"));
+	return false;
+}
+
+bool AUnitInput::GetTerrainInput()
 {
 	TArray<AActor*> FoundActors;
 	FindActors(ATerrainInput::StaticClass(), FoundActors);
 	if (FoundActors.Num() == 1) {
 		pTI = Cast<ATerrainInput>(FoundActors[0]);
+		return true;
 	}
-	else {
-		FTimerHandle TimerHandle;
-		GetWorldTimerManager().SetTimer(TimerHandle, TerrainInputDelegate, TimingForWaitTerrain, false);
+	UE_LOG(UnitInput, Warning, TEXT("AUnitInput::GetTerrainInput() Error!"));
+	return false;
+}
+
+bool AUnitInput::GetGameGridGenerator()
+{
+	TArray<AActor*> FoundActors;
+	FindActors(AGameGridGenerator::StaticClass(), FoundActors);
+	if (FoundActors.Num() == 1) {
+		pGG = Cast<AGameGridGenerator>(FoundActors[0]);
+		return true;
+	}
+	UE_LOG(UnitInput, Warning, TEXT("AUnitInput::GetGameGridGenerator() Error!"));
+	return false;
+
+}
+
+void AUnitInput::CreateTestPath()
+{
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		FVector Loc(0.f, 0.f, 0.f);
+		FRotator Rot(0.f, 0.f, 0.f);
+		FVector Scale(1.f, 1.f, 1.f);
+		FTransform Trans(Rot, Loc, Scale);
+
+		TestGridMarkPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass, &Trans));
+		TestGridMarkPath->SetPGI(pGI);
+		TestGridMarkPath->SetPGG(pGG);
+	}
+
+}
+
+void AUnitInput::CheckMouseOver()
+{
+	if (pGG->IsLoadingCompleted()) {
+		FVector MousePos = pTI->GetMousePosition();
+		FVector2D Pos2D(MousePos.X, MousePos.Y);
+		MouseOverGrid(Pos2D);
+	}
+
+}
+
+void AUnitInput::MouseOverGrid(const FVector2D& MousePos)
+{
+	Hex hex = Hex::PosToHex(MousePos, pGI->GameGridParam.TileSize);
+	int32 GoalIndex = pGG->GetHexIndex(hex);
+	if (MouseOverGridIndex != GoalIndex)
+	{
+		MouseOverGridIndex = GoalIndex;
+		//pGG->PrintMarkCostToMouseOver(hex);
+		if (pGG->IsAreaBlockOrIsland(GoalIndex))
+		{
+			return;
+		}
+		FStructGameGridMark Mark;
+		if (pGG->DebugGetGridMarkAt(Mark))
+		{
+			int32 StartIndex = Mark.Index;
+			if (TestGridMarkPath)
+			{
+				TestGridMarkPath->DrawPath(GoalIndex, StartIndex, Mark.MinCosts[2].AllPointsCameFrom);
+			}
+		}
 	}
 }
 
@@ -130,12 +204,12 @@ void AUnitInput::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	if (!EnablePlayer() || !BindEnchancedInputAction()) {
+	if (!EnablePlayer() || !BindEnchancedInputAction() || 
+		!GetGameInstance() || !GetTerrainInput() || !GetGameGridGenerator()) {
 		UE_LOG(UnitInput, Warning, TEXT("AUnitInput::BeginPlay() Error!"));
 	}
 
-	FTimerHandle TimerHandleTI;
-	GetWorldTimerManager().SetTimer(TimerHandleTI, TerrainInputDelegate, TimingForWaitTerrain, false);
+	CreateTestPath();
 }
 
 // Called every frame
@@ -143,5 +217,6 @@ void AUnitInput::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	CheckMouseOver();
 }
 

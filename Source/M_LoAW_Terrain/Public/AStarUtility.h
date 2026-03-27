@@ -287,6 +287,11 @@ public:
 		T Current = Goal;
 		while (Current != Start) {
 			Path.Add(Current);
+			if (!CameFrom.Contains(Current))
+			{
+				Path.Empty();
+				return;
+			}
 			Current = CameFrom[Current];
 		}
 		Path.Add(Start);

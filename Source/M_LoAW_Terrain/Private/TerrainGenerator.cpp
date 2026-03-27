@@ -23,13 +23,13 @@ ATerrainGenerator::ATerrainGenerator()
 	TerrainMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMesh"));
 	this->SetRootComponent(TerrainMesh);
 	TerrainMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	TerrainMesh->SetRenderCustomDepth(true);
+	//TerrainMesh->SetRenderCustomDepth(true);
 
 	WaterMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("WaterMesh"));
 	WaterMesh->SetupAttachment(TerrainMesh);
 	WaterMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	WaterMesh->SetWorldLocation(FVector(0.0, 0.0, -1.0));
-	WaterMesh->SetRenderCustomDepth(true);
+	//WaterMesh->SetRenderCustomDepth(true);
 
 	BindDelegate();
 }
@@ -2206,6 +2206,14 @@ int32 ATerrainGenerator::GetScalarStep(float Scalar, float Lower, float Upper)
 		Ret = 1;
 	}
 	return Ret;
+}
+
+float ATerrainGenerator::GetTTBaseCost(bool IsBlock)
+{
+	if (IsBlock) {
+		return TTBaseCostBlock;
+	}
+	return TTBaseCostNormal;
 }
 
 bool ATerrainGenerator::HasTreeAt(const FVector2D& Point)

@@ -90,3 +90,27 @@ struct FStructGameGridPointData
 	bool HasTroop = false;
 };
 
+USTRUCT(BlueprintType)
+struct FStructGameGridMarkMinCosts
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	TMap<int32, float> MinCostToAllPoints = {};
+
+	UPROPERTY(BlueprintReadOnly)
+	TMap<int32, int32> AllPointsCameFrom = {};
+	
+};
+
+USTRUCT(BlueprintType)
+struct FStructGameGridMark
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 Index = 0;
+
+	UPROPERTY(BlueprintReadOnly)
+	TArray<FStructGameGridMarkMinCosts> MinCosts = {};
+};

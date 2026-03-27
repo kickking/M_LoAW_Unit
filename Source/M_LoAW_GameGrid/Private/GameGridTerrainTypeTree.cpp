@@ -30,7 +30,7 @@ void AGameGridTerrainTypeTree::CreateHISMCForSamples()
 			HISMC->SetStaticMesh(Trees[i].TreeMesh);
 			HISMC->RegisterComponent();
 			HISMC->SetNumCustomDataFloats(NumCustomDataFloats);
-			HISMC->SetRenderCustomDepth(true);
+			//HISMC->SetRenderCustomDepth(true);
 			HISMCs.Add(HISMC);
 		}
 		if (Trees.Num() > 0) {

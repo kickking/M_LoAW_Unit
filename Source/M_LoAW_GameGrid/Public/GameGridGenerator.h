@@ -46,6 +46,8 @@ enum class Enum_GameGridGeneratorState : uint8
 	FindGridFlyingIsland,
 
 	SetGridMarksAndCosts,
+	SetGridMarks,
+	SetGridMarkCosts,
 
 	AddGridInstances,
 	
@@ -107,6 +109,10 @@ private:
 
 	int32 MouseOverShowRadius = 2;
 
+	TArray<FStructGameGridMark> GameGridMarks = {};
+
+	TStructAStarData<int32> SetMarkCostsData = {};
+
 protected:
 	//Mesh
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|InstMesh")
@@ -151,6 +157,9 @@ protected:
 	FStructLoopData SetGridFlyingBlockLevelExLoopData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData FindGridFlyingIsLandLoopData;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData SetGridMarkCostsLoopData;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData AddGridInstancesLoopData;
@@ -232,7 +241,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Pathfinding", meta = (ClampMin = "0"))
 	int32 GridMarkNum = 3;
-
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Pathfinding", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float GridMarkMinDistRatio = 0.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_CreateGridPoints = 0.1f;
@@ -247,21 +257,23 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddTreeInstances = 0.01f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridAreaBlockLevel = 0.15f;
+	float ProgressWeight_SetGridAreaBlockLevel = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridAreaBlockLevelEx = 0.00f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridBuildingBlockLevel = 0.1f;
+	float ProgressWeight_SetGridBuildingBlockLevel = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridBuildingBlockLevelEx = 0.1f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridFlyingBlockLevel = 0.15f;
+	float ProgressWeight_SetGridFlyingBlockLevel = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridFlyingBlockLevelEx = 0.00f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridFlyingIsland = 0.05f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_SetGridMarkCosts = 0.25f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddGridInstances = 0.01f;
 
@@ -398,6 +410,14 @@ private:
 	bool NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
 
 	void SetGridMarksAndCosts();
+	void SetGridMarks();
+	void InitFindingMarkSeeds(TArray<int32>& Seeds);
+	void FindingMarkSeeds(TArray<int32>& Seeds);
+	void InitGridMark(FStructGameGridMark& Mark);
+	int32 GetRandomFromSeeds(TArray<int32>& Seeds);
+	void ResetMarkSeeds(TArray<int32>& Seeds, int32 Index);
+	void SetGridMarkCosts();
+
 
 	void AddGridInstances();
 	void InitAddGridInstances();
@@ -441,6 +461,19 @@ public:
 		MouseOverShowRadius = Value;
 	}
 
+	FORCEINLINE FVector GetPointPositionByIndex(int32 Index)
+	{
+		return GetPointPosition(Index);
+	}
+
+	FORCEINLINE bool IsAreaBlockOrIsland(int32 Index)
+	{
+		return GameGridPointsData[Index].IsLand || GameGridPointsData[Index].AreaBlockLevel == 0;
+	}
+
+public:
+	FVector GetGridNormalByIndex(int32 Index);
+
 public:
 	int32 GetHexIndex(Hex& hex);
 
@@ -476,4 +509,12 @@ public:
 private:
 	void ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize);
 	void ResetTroopHexOutSideAreaBlocksRs(int32 Index);
+
+public:
+	UFUNCTION(BlueprintCallable)
+	void DebugGetGridMarkPoints(TArray<FVector>& Points);
+
+	bool DebugGetGridMarkAt(FStructGameGridMark& Mark, int32 Index = 0);
+public:
+	void PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex = 0, int32 BlockLv = 1);
 };

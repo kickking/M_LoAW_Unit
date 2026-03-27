@@ -15,7 +15,7 @@ class M_LOAW_GAMEGRID_API AGameGridInput : public AActor
 
 private:
 	//Delegate
-	FTimerDynamicDelegate CheckMouseOverDelegate;
+	//FTimerDynamicDelegate CheckMouseOverDelegate;
 
 	class UGridDataGameInstance* pGI;
 	class AGameGridGenerator* pGG;
@@ -23,7 +23,7 @@ private:
 
 	APlayerController* Controller;
 
-	FTimerHandle CheckTimerHandle;
+	//FTimerHandle CheckTimerHandle;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Input")
@@ -45,32 +45,32 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	void BindDelegate();
+	//void BindDelegate();
 	bool GetGameInstance();
 	bool GetGameGridGenerator();
 	bool GetTerrainInput();
 	bool EnablePlayer();
 	bool BindEnchancedInputAction();
 
-	void OnIncMouseOverRadius();
-	void OnDecMouseOverRadius();
+	//void OnIncMouseOverRadius();
+	//void OnDecMouseOverRadius();
 
-	UFUNCTION()
-	void CheckMouseOver();
+	//UFUNCTION()
+	//void CheckMouseOver();
 
-	void MouseOverGrid(const FVector2D& MousePos);
+	//void MouseOverGrid(const FVector2D& MousePos);
 
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	UFUNCTION(BlueprintCallable)
-	void StartCheckMouseOver();
+	/*UFUNCTION(BlueprintCallable)
+	void StartCheckMouseOver();*/
 
-	UFUNCTION(BlueprintCallable)
-	void StopCheckMouseOver();
+	/*UFUNCTION(BlueprintCallable)
+	void StopCheckMouseOver();*/
 
-	UFUNCTION(BlueprintCallable)
-	bool IsUseGrid();
+	/*UFUNCTION(BlueprintCallable)
+	bool IsUseGrid();*/
 	
 };

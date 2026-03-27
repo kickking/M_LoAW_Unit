@@ -343,6 +343,13 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River|Waterfall")
 	float WaterfallRadiusStep = 30.0;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|Cost")
+	float TTBaseCostBlock = 10000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|Cost")
+	float TTBaseCostNormal = 1.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|Cost")
+	float TTBaseCostFast = 1.0f;
+	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tree", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float TreeRange = 0.3;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tree", meta = (ClampMin = "0.0"))
@@ -652,9 +659,13 @@ public:
 
 public:
 	Enum_TerrainType GetTerrainType(FVector2D Point, float& OutMoisture, float& OutTemperature);
+	
 private:
 	Enum_TerrainType GetPlainType(float Moisture, float Temperature);
 	int32 GetScalarStep(float Scalar, float Lower, float Upper);
+
+public:
+	float GetTTBaseCost(bool IsBlock);
 
 public:
 	bool HasTreeAt(const FVector2D& Point);

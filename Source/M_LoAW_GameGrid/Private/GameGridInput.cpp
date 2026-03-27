@@ -16,11 +16,11 @@ DEFINE_LOG_CATEGORY(GameGridInput);
 AGameGridInput::AGameGridInput()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
-	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
 
 	AutoReceiveInput = EAutoReceiveInput::Player0;
-	BindDelegate();
+	//BindDelegate();
 
 }
 
@@ -35,10 +35,10 @@ void AGameGridInput::BeginPlay()
 	Super::BeginPlay();
 }
 
-void AGameGridInput::BindDelegate()
-{
-	CheckMouseOverDelegate.BindUFunction(Cast<UObject>(this), TEXT("CheckMouseOver"));
-}
+//void AGameGridInput::BindDelegate()
+//{
+//	CheckMouseOverDelegate.BindUFunction(Cast<UObject>(this), TEXT("CheckMouseOver"));
+//}
 
 bool AGameGridInput::GetGameInstance()
 {
@@ -101,11 +101,11 @@ bool AGameGridInput::BindEnchancedInputAction()
 	if (InputComponent) {
 		if (IncMouseOverRadiusAction != nullptr
 			&& DecMouseOverRadiusAction != nullptr) {
-			UEnhancedInputComponent* EnhancedInputComp = Cast<UEnhancedInputComponent>(InputComponent);
+			/*UEnhancedInputComponent* EnhancedInputComp = Cast<UEnhancedInputComponent>(InputComponent);
 			EnhancedInputComp->BindAction(IncMouseOverRadiusAction, ETriggerEvent::Triggered, this,
 				&AGameGridInput::OnIncMouseOverRadius);
 			EnhancedInputComp->BindAction(DecMouseOverRadiusAction, ETriggerEvent::Triggered, this,
-				&AGameGridInput::OnDecMouseOverRadius);
+				&AGameGridInput::OnDecMouseOverRadius);*/
 			return true;
 		}
 		else {
@@ -116,66 +116,69 @@ bool AGameGridInput::BindEnchancedInputAction()
 	return false;
 }
 
-void AGameGridInput::OnIncMouseOverRadius()
-{
-	if (pGG->IsLoadingCompleted()) {
-		int32 max = pGI->GameGridParam.NeighborRange * (pGG->GetBuildingBlockExTimes() + 1);
-		int value = pGG->GetMouseOverShowRadius() + 1;
-		value = value < max ? value : max;
-		pGG->SetMouseOverShowRadius(value);
-	}
-}
+//void AGameGridInput::OnIncMouseOverRadius()
+//{
+//	if (pGG->IsLoadingCompleted()) {
+//		int32 max = pGI->GameGridParam.NeighborRange * (pGG->GetBuildingBlockExTimes() + 1);
+//		int value = pGG->GetMouseOverShowRadius() + 1;
+//		value = value < max ? value : max;
+//		pGG->SetMouseOverShowRadius(value);
+//	}
+//}
 
-void AGameGridInput::OnDecMouseOverRadius()
-{
-	if (pGG->IsLoadingCompleted()) {
-		int32 min = 0;
-		int value = pGG->GetMouseOverShowRadius() - 1;
-		value = value > min ? value : min;
-		pGG->SetMouseOverShowRadius(value);
-	}
-}
+//void AGameGridInput::OnDecMouseOverRadius()
+//{
+//	if (pGG->IsLoadingCompleted()) {
+//		int32 min = 0;
+//		int value = pGG->GetMouseOverShowRadius() - 1;
+//		value = value > min ? value : min;
+//		pGG->SetMouseOverShowRadius(value);
+//	}
+//}
 
-void AGameGridInput::CheckMouseOver()
-{
-	if (pGG->IsLoadingCompleted()) {
-		FVector MousePos = pTI->GetMousePosition();
-		FVector2D Pos2D(MousePos.X, MousePos.Y);
-		MouseOverGrid(Pos2D);
-	}
-}
+//void AGameGridInput::CheckMouseOver()
+//{
+//	if (pGG->IsLoadingCompleted()) {
+//		FVector MousePos = pTI->GetMousePosition();
+//		FVector2D Pos2D(MousePos.X, MousePos.Y);
+//		MouseOverGrid(Pos2D);
+//	}
+//}
 
-void AGameGridInput::MouseOverGrid(const FVector2D& MousePos)
-{
-	Hex hex = Hex::PosToHex(MousePos, pGI->GameGridParam.TileSize);
-	pGG->RemoveMouseOverGrid();
-	pGG->AddMouseOverGrid(hex);
-}
+//void AGameGridInput::MouseOverGrid(const FVector2D& MousePos)
+//{
+//	/*Hex hex = Hex::PosToHex(MousePos, pGI->GameGridParam.TileSize);
+//	pGG->RemoveMouseOverGrid();
+//	pGG->AddMouseOverGrid(hex);*/
+//
+//	Hex hex = Hex::PosToHex(MousePos, pGI->GameGridParam.TileSize);
+//	//pGG->PrintMarkCostToMouseOver(hex);
+//}
 
 
 // Called every frame
 void AGameGridInput::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
+	//CheckMouseOver();
 }
 
-void AGameGridInput::StartCheckMouseOver()
-{
-	GetWorldTimerManager().SetTimer(CheckTimerHandle, CheckMouseOverDelegate, CheckTimerRate, true);
-	UE_LOG(GameGridInput, Log, TEXT("Start checking mouse over grid!"));
-}
+//void AGameGridInput::StartCheckMouseOver()
+//{
+//	GetWorldTimerManager().SetTimer(CheckTimerHandle, CheckMouseOverDelegate, CheckTimerRate, true);
+//	UE_LOG(GameGridInput, Log, TEXT("Start checking mouse over grid!"));
+//}
 
-void AGameGridInput::StopCheckMouseOver()
-{
-	GetWorldTimerManager().ClearTimer(CheckTimerHandle);
-	UE_LOG(GameGridInput, Log, TEXT("Stop checking mouse over grid!"));
-}
+//void AGameGridInput::StopCheckMouseOver()
+//{
+//	GetWorldTimerManager().ClearTimer(CheckTimerHandle);
+//	UE_LOG(GameGridInput, Log, TEXT("Stop checking mouse over grid!"));
+//}
 
-bool AGameGridInput::IsUseGrid()
-{
-	if (pGG) {
-		return pGG->IsUseGrid();
-	}
-	return false;
-}
+//bool AGameGridInput::IsUseGrid()
+//{
+//	if (pGG) {
+//		return pGG->IsUseGrid();
+//	}
+//	return false;
+//}

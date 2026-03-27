@@ -113,6 +113,8 @@ void AGameGridGenerator::DoWorkFlow()
 		FindGridFlyingIsland();
 		break;
 	case Enum_GameGridGeneratorState::SetGridMarksAndCosts:
+	case Enum_GameGridGeneratorState::SetGridMarks:
+	case Enum_GameGridGeneratorState::SetGridMarkCosts:
 		SetGridMarksAndCosts();
 		break;
 	case Enum_GameGridGeneratorState::AddGridInstances:
@@ -203,6 +205,8 @@ void AGameGridGenerator::InitLoopData()
 	InitExLoopDatas(FlyingBlockExTimes, SetGridFlyingBlockLevelExLoopData, FlyingBlockLevelExLoopDatas);
 
 	FlowControlUtility::InitLoopData(FindGridFlyingIsLandLoopData);
+
+	FlowControlUtility::InitLoopData(SetGridMarkCostsLoopData);
 
 	FlowControlUtility::InitLoopData(AddGridInstancesLoopData);
 }
@@ -1192,7 +1196,8 @@ void AGameGridGenerator::FindGridFlyingIsland()
 	if (GameGridPointsLoopFunction(nullptr,
 		[this](int32 i) { FindTileFlyingIsLand(i); },
 		FindGridFlyingIsLandLoopData, 
-		Enum_GameGridGeneratorState::AddGridInstances,
+		//Enum_GameGridGeneratorState::AddGridInstances,
+		Enum_GameGridGeneratorState::SetGridMarksAndCosts,
 		true, ProgressWeight_FindGridFlyingIsland)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("FindGridFlyingIsland done!"));
 	}
@@ -1273,7 +1278,167 @@ bool AGameGridGenerator::NextPoint3PassFlying(const int32& Current, int32& Next,
 
 void AGameGridGenerator::SetGridMarksAndCosts()
 {
+	switch (WorkflowState)
+	{
+	case Enum_GameGridGeneratorState::SetGridMarksAndCosts:
+		WorkflowState = Enum_GameGridGeneratorState::SetGridMarks;
+	case Enum_GameGridGeneratorState::SetGridMarks:
+		SetGridMarks();
+		WorkflowState = Enum_GameGridGeneratorState::SetGridMarkCosts;
+	case Enum_GameGridGeneratorState::SetGridMarkCosts:
+		SetGridMarkCosts();
+	default:
+		break;
+	}
+}
 
+void AGameGridGenerator::SetGridMarks()
+{
+	TArray<int32> MarkSeeds = {};
+	InitFindingMarkSeeds(MarkSeeds);
+	FindingMarkSeeds(MarkSeeds);
+	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarks done."));
+}
+
+void AGameGridGenerator::InitFindingMarkSeeds(TArray<int32>& Seeds)
+{
+	for (int32 i = 0; i < GameGridPointsData.Num(); i++)
+	{
+		if (GameGridPointsData[i].AreaBlockLevel >= 3 && !GameGridPointsData[i].IsLand)
+		{
+			Seeds.Add(i);
+		}
+	}
+}
+
+void AGameGridGenerator::FindingMarkSeeds(TArray<int32>& Seeds)
+{
+	for (int32 i = 0; i < GridMarkNum; i++)
+	{
+		int32 SeedsNum = Seeds.Num();
+		if (SeedsNum > 0)
+		{
+			FStructGameGridMark Mark;
+			InitGridMark(Mark);
+			int32 Index = GetRandomFromSeeds(Seeds);
+			Mark.Index = Index;
+			GameGridMarks.Add(Mark);
+			ResetMarkSeeds(Seeds, Mark.Index);
+		}
+		else {
+			break;
+		}
+	}
+}
+
+void AGameGridGenerator::InitGridMark(FStructGameGridMark& Mark)
+{
+	for (int32 i = 0; i < 3; i++)
+	{
+		/*Mark.MinCostsB1.Add(0.0);
+		Mark.MinCostsB2.Add(0.0);
+		Mark.MinCostsB3.Add(0.0);*/
+	}
+}
+
+int32 AGameGridGenerator::GetRandomFromSeeds(TArray<int32>& Seeds)
+{
+	float rand = FMath::FRand();
+	int32 Num = Seeds.Num();
+	int32 Index = FMath::Floor(rand * Num);
+	return Seeds[Index];
+}
+
+void AGameGridGenerator::ResetMarkSeeds(TArray<int32>& Seeds, int32 Index)
+{
+	TArray<int32> OldSeeds = Seeds;
+	Seeds.Empty();
+	Hex HexMark(GetPointAxialCoord(Index));
+	if (!pGI) {
+		return;
+	}
+	int32 GridMarkMinDist = FMath::Floor(pGI->GameGridParam.GridRange * GridMarkMinDistRatio);
+
+	for (int32 i = 0; i < OldSeeds.Num(); i++)
+	{
+		Hex HexObj(GetPointAxialCoord(OldSeeds[i]));
+		if (Hex::Distance(HexMark, HexObj) >= GridMarkMinDist)
+		{
+			Seeds.Add(OldSeeds[i]);
+		}
+	}
+}
+
+void AGameGridGenerator::SetGridMarkCosts()
+{
+	TArray<int32> Indices = { 0, 0 };
+	int32 i = SetGridMarkCostsLoopData.IndexSaved[0];
+	int32 j = SetGridMarkCostsLoopData.IndexSaved[1];
+
+	auto GridCost = [&](const int32& Current, const int32& Next) -> float {
+		bool IsBlock = false;
+		if (GameGridPointsData[Next].IsLand || GameGridPointsData[Next].AreaBlockLevel < j + 1)
+		{
+			IsBlock = true;
+		}
+		return pTG->GetTTBaseCost(IsBlock);
+	};
+
+	auto GridHeuristic = [&](const int32& Goal, const int32& Next) -> float {
+		return 0.f;
+	};
+
+	int32 Total = GameGridMarks.Num() * 3;
+
+	for (; i < GameGridMarks.Num(); i++)
+	{
+		Indices[0] = i;
+		for (; j < 3; j++)
+		{
+			Indices[1] = j;
+
+			if (!SetGridMarkCostsLoopData.HasInitialized)
+			{
+				SetGridMarkCostsLoopData.HasInitialized = true;
+				AStarUtility::ClearAStarData(SetMarkCostsData);
+				int32 Start = GameGridMarks[i].Index;
+				SetMarkCostsData.Frontier.Push(Start, 0.0);
+				SetMarkCostsData.CameFrom.Add(Start, -1);
+				SetMarkCostsData.CostSoFar.Add(Start, 0.0);
+				SetMarkCostsData.Goal = -1;
+			}
+
+			if (AStarUtility::AStarSearchLoopFunction<int32>(this,
+				SetMarkCostsData,
+				Indices,
+				SetGridMarkCostsLoopData,
+				WorkflowDelegate,
+				nullptr,
+				[this](const int32& Current, int32& Next, int32& Index) { return NextPoint(Current, Next, Index); },
+				GridCost, GridHeuristic)) 
+			{
+				FStructGameGridMarkMinCosts Costs;
+				Costs.MinCostToAllPoints = SetMarkCostsData.CostSoFar;
+				Costs.AllPointsCameFrom = SetMarkCostsData.CameFrom;
+				
+				GameGridMarks[i].MinCosts.Add(Costs);
+				SetGridMarkCostsLoopData.HasInitialized = false;
+			}
+			else
+			{
+				return;
+			}
+
+			Progress = ProgressPassed + (float)(i * 3 + j + 1) / (float)Total * ProgressWeight_SetGridMarkCosts;
+		}
+		j = 0;
+	}
+	ProgressPassed += ProgressWeight_SetGridMarkCosts;
+
+	FTimerHandle TimerHandle;
+	WorkflowState = Enum_GameGridGeneratorState::AddGridInstances;
+	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarkCosts done."));
 }
 
 void AGameGridGenerator::AddGridInstances()
@@ -1537,6 +1702,11 @@ void AGameGridGenerator::Tick(float DeltaTime)
 
 }
 
+FVector AGameGridGenerator::GetGridNormalByIndex(int32 Index)
+{
+	return GameGridPointsData[Index].Normal;
+}
+
 int32 AGameGridGenerator::GetHexIndex(Hex& hex)
 {
 	return GameGridPointsIndices[hex.ToIntPoint()];
@@ -1783,3 +1953,41 @@ void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksRs(int32 Index)
 		}
 	}
 }
+
+void AGameGridGenerator::DebugGetGridMarkPoints(TArray<FVector>& Points)
+{
+	for (int32 i = 0; i < GameGridMarks.Num(); i++)
+	{
+		Points.Add(GetPointPosition(GameGridMarks[i].Index));
+	}
+}
+
+bool AGameGridGenerator::DebugGetGridMarkAt(FStructGameGridMark& Mark, int32 Index)
+{
+	if (Index < GameGridMarks.Num())
+	{
+		Mark = GameGridMarks[Index];
+		return true;
+	}
+	return false;
+}
+
+void AGameGridGenerator::PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex, int32 BlockLv)
+{
+	int32 Index = GameGridPointsIndices[OverHex.ToIntPoint()];
+	if (GameGridMarks.Num() > MarkIndex)
+	{
+		if (BlockLv >= 1 && GameGridMarks[MarkIndex].MinCosts.Num() >= BlockLv)
+		{
+			TMap<int32, float> CostMap = GameGridMarks[MarkIndex].MinCosts[BlockLv - 1].MinCostToAllPoints;
+			if (CostMap.Contains(Index))
+			{
+				float Cost = CostMap[Index];
+				UE_LOG(GameGridGenerator, Warning, TEXT("MarkIndex=%d BlockLv=%d Cost=%f"), MarkIndex, BlockLv, Cost);
+			}
+		}
+		
+	}
+}
+
+
