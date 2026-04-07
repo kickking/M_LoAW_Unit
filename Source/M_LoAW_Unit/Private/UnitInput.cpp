@@ -10,6 +10,7 @@
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
 #include "TroopMovingPath.h"
 #include "M_LoAW_GameGrid/Public/GameGridStructDefine.h"
+#include "TroopBase.h"
 
 DEFINE_LOG_CATEGORY(UnitInput);
 
@@ -68,13 +69,14 @@ void AUnitInput::OnUnitSelect(const FInputActionValue& Value)
 			{
 				FHitResult Result;
 				Controller->GetHitResultUnderCursor(COLLISION_UNITSELECT, false, Result);
-				SelectActor = Result.GetActor();
-				if (SelectActor)
+				AActor* Select = Result.GetActor();
+				if (Select)
 				{
-					if (SelectActor->GetClass()->ImplementsInterface(UUnitSelectableInterface::StaticClass()))
+					if (Select->GetClass()->ImplementsInterface(UUnitSelectableInterface::StaticClass()))
 					{
-						IUnitSelectableInterface* ISelector = Cast<IUnitSelectableInterface>(SelectActor);
+						IUnitSelectableInterface* ISelector = Cast<IUnitSelectableInterface>(Select);
 						ISelector->SelectUnit(true);
+						SelectActor = Select;
 					}
 				}
 			}
@@ -140,7 +142,7 @@ bool AUnitInput::GetGameGridGenerator()
 
 }
 
-void AUnitInput::CreateTestPath()
+void AUnitInput::CreateTroopPath()
 {
 	UWorld* World = GetWorld();
 	if (World)
@@ -150,9 +152,9 @@ void AUnitInput::CreateTestPath()
 		FVector Scale(1.f, 1.f, 1.f);
 		FTransform Trans(Rot, Loc, Scale);
 
-		TestGridMarkPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass, &Trans));
-		TestGridMarkPath->SetPGI(pGI);
-		TestGridMarkPath->SetPGG(pGG);
+		TroopPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass, &Trans));
+		TroopPath->SetPGI(pGI);
+		TroopPath->SetPGG(pGG);
 	}
 
 }
@@ -174,20 +176,35 @@ void AUnitInput::MouseOverGrid(const FVector2D& MousePos)
 	if (MouseOverGridIndex != GoalIndex)
 	{
 		MouseOverGridIndex = GoalIndex;
-		//pGG->PrintMarkCostToMouseOver(hex);
 		if (pGG->IsAreaBlockOrIsland(GoalIndex))
 		{
 			return;
 		}
-		FStructGameGridMark Mark;
+		/*FStructGameGridMark Mark;
 		if (pGG->DebugGetGridMarkAt(Mark))
 		{
 			int32 StartIndex = Mark.Index;
-			if (TestGridMarkPath)
+			if (TroopPath)
 			{
-				TestGridMarkPath->DrawPath(GoalIndex, StartIndex, Mark.MinCosts[2].AllPointsCameFrom);
+				TroopPath->DrawPath(GoalIndex, StartIndex, Mark.MinCosts[2].AllPointsCameFrom);
+			}
+		}*/
+		if (SelectActor)
+		{
+			ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
+			if (Troop)
+			{
+				//UE_LOG(UnitInput, Warning, TEXT("ATroopBase!"));
+				TArray<int32> Path;
+				int32 TroopIndex = Troop->GetOGGIndex();
+				Troop->FindPath(Troop->GetOGGIndex(), GoalIndex, Path);
+				if (TroopPath && !Path.IsEmpty())
+				{
+					TroopPath->DrawPath(Path);
+				}
 			}
 		}
+
 	}
 }
 
@@ -209,7 +226,7 @@ void AUnitInput::BeginPlay()
 		UE_LOG(UnitInput, Warning, TEXT("AUnitInput::BeginPlay() Error!"));
 	}
 
-	CreateTestPath();
+	CreateTroopPath();
 }
 
 // Called every frame

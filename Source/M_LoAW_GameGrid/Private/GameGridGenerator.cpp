@@ -6,8 +6,9 @@
 #include "M_LoAW_GridData/Public/Hex.h"
 #include "M_LoAW_GridData/Public/HexGridCreator.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
-#include "M_LoAW_GameGrid/Public/GameGridTerrainTypeTree.h"
-#include "M_LoAW_GameGrid/Public/GameGridTreeGenerator.h"
+#include "GameGridTerrainTypeTree.h"
+#include "GameGridTreeGenerator.h"
+#include "M_LoAW_GridData/Public/GridDataLoader.h"
 
 #include <Components/InstancedStaticMeshComponent.h>
 #include <Kismet/GameplayStatics.h>
@@ -46,6 +47,8 @@ void AGameGridGenerator::BeginPlay()
 		WorkflowState = Enum_GameGridGeneratorState::InitWorkflow;
 	}
 	
+	ExecTimeStart = FDateTime::UtcNow();
+
 	DoWorkFlow();
 }
 
@@ -134,6 +137,8 @@ void AGameGridGenerator::DoWorkFlow()
 
 void AGameGridGenerator::InitWorkflow()
 {
+	TmpExecTimeStart = FDateTime::UtcNow();
+	
 	FTimerHandle TimerHandle;
 	if (!GetGameInstance() || !InitTree()) {
 		WorkflowState = Enum_GameGridGeneratorState::Error;
@@ -146,6 +151,10 @@ void AGameGridGenerator::InitWorkflow()
 
 	WorkflowState = Enum_GameGridGeneratorState::CreateGridPoints;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("InitWorkflow ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool AGameGridGenerator::GetGameInstance()
@@ -311,6 +320,10 @@ void AGameGridGenerator::CreateGridPoints()
 	FTimerHandle TimerHandle;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, CreateGridPointsLoopData.Rate, false);
 	UE_LOG(GameGridGenerator, Log, TEXT("CreateGridPoints done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("CreateGridPoints ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGameGridGenerator::AddPointData(int32 Index)
@@ -333,6 +346,11 @@ void AGameGridGenerator::WaitTerrain()
 			WorkflowState = Enum_GameGridGeneratorState::SetGridPosZ;
 			GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 			UE_LOG(GameGridGenerator, Log, TEXT("Wait terrain done!"));
+
+			float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+			UE_LOG(GameGridGenerator, Log, TEXT("WaitTerrain ExecTimeMs=%f"), ExecTimeMs);
+			TmpExecTimeStart = FDateTime::UtcNow();
+
 			return;
 		}
 	}
@@ -347,6 +365,10 @@ void AGameGridGenerator::SetGridPosZ()
 		Enum_GameGridGeneratorState::CalGridNormal,
 		true, ProgressWeight_SetGridPosZ)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("Set grid pos z done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridPosZ ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -400,6 +422,10 @@ void AGameGridGenerator::CalGridNormal()
 		Enum_GameGridGeneratorState::SetGridTT,
 		true, ProgressWeight_CalGridNormal)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("CalGridNormal done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("CalGridNormal ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -427,6 +453,10 @@ void AGameGridGenerator::SetGridTT()
 		Enum_GameGridGeneratorState::SetGridTTEdge,
 		true, ProgressWeight_SetGridTT)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("Set grid terrain type done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridTT ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -447,6 +477,10 @@ void AGameGridGenerator::SetGridTTEdge()
 		Enum_GameGridGeneratorState::AddTreeInstances,
 		true, ProgressWeight_SetGridTTEdge)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("Set grid terrain type edge done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridTTEdge ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -501,8 +535,8 @@ bool AGameGridGenerator::SetTileTTEdgeLevel(int32 Index, int32 CheckIndex, int32
 
 bool AGameGridGenerator::CheckTileTTEdge(int32 Index, int32 CheckIndex)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
-	FStructGameGridPointData CheckData = GameGridPointsData[CheckIndex];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
 
 	if (!CheckData.InTerrainRange
 		|| (Data.TerrainType != CheckData.TerrainType 
@@ -523,6 +557,10 @@ void AGameGridGenerator::AddTreeInstances()
 		Enum_GameGridGeneratorState::SetGridAreaBlockLevel,
 		true, ProgressWeight_AddTreeInstances)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("AddTreeInstances done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("AddTreeInstances ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -590,6 +628,10 @@ void AGameGridGenerator::SetGridAreaBlockLevel()
 		Enum_GameGridGeneratorState::CheckAreaConnection,
 		true, ProgressWeight_SetGridAreaBlockLevel)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("SetGridAreaBlockLevel done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridAreaBlockLevel ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -600,7 +642,7 @@ void AGameGridGenerator::InitSetGridAreaBlockLevel()
 
 bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio)
 {
-	FStructGameGridPointData CheckData = GameGridPointsData[CheckIndex];
+	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
 	if (!CheckData.InTerrainRange
 		|| CheckData.PositionZ > UpperRatio * pTG->GetTileAltitudeMultiplier()
 		|| CheckData.PositionZ < LowerRatio * pTG->GetTileAltitudeMultiplier()
@@ -769,12 +811,16 @@ void AGameGridGenerator::BreakMABToChunk()
 		WorkflowState = Enum_GameGridGeneratorState::CheckChunksAreaConnection;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, BreakMABToChunkLoopData.Rate, false);
 		UE_LOG(GameGridGenerator, Log, TEXT("BreakMABToChunk done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("BreakMABToChunk ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
 bool AGameGridGenerator::NextPoint(const int32& Current, int32& Next, int32& Index)
 {
-	FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[GameGridPointsData[Current].GridDataIndex].Neighbors[0];
+	FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[GameGridPointsData[Current].GridDataIndex].Neighbors[0];
 	if (Index < Neighbors.Points.Num()) {
 		FIntPoint key = Neighbors.Points[Index];
 		if (GameGridPointsIndices.Contains(key)) {
@@ -798,6 +844,11 @@ void AGameGridGenerator::CheckChunksAreaConnection()
 		UE_LOG(GameGridGenerator, Warning, TEXT("MaxAreaBlockTileChunks is empty!"));
 		WorkflowState = Enum_GameGridGeneratorState::Error;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("CheckChunksAreaConnection ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+
 		return;
 	}
 	
@@ -818,6 +869,10 @@ void AGameGridGenerator::CheckChunksAreaConnection()
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GameGridGenerator, Log, TEXT("Check Chunks Area Connection done!"));
 	UE_LOG(GameGridGenerator, Log, TEXT("Check Area Connection done!"));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("CheckChunksAreaConnection ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool AGameGridGenerator::FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex)
@@ -871,6 +926,10 @@ void AGameGridGenerator::FindGridIsland()
 		Enum_GameGridGeneratorState::SetGridBuildingBlockLevel,
 		true, ProgressWeight_FindGridIsland)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("FindGridIsland done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("FindGridIsland ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -944,6 +1003,10 @@ void AGameGridGenerator::SetGridBuildingBlockLevel()
 		Enum_GameGridGeneratorState::SetGridBuildingBlockLevelEx,
 		true, ProgressWeight_SetGridBuildingBlockLevel)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("SetGridBuildingBlockLevel done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridBuildingBlockLevel ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -956,7 +1019,7 @@ bool AGameGridGenerator::SetTileBuildingBlock(int32 Index, int32 CheckIndex, int
 {
 	bool flag = CheckTileBlock(CheckIndex,
 		BuildingBlockAltitudeUpperRatio, BuildingBlockAltitudeLowerRatio, BuildingBlockSlopeRatio);
-	FStructGameGridPointData CheckData = GameGridPointsData[CheckIndex];
+	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
 	if (CheckData.TreeRecords.Num() > 0) {
 		flag = true;
 	}
@@ -1038,6 +1101,10 @@ void AGameGridGenerator::SetGridBuildingBlockLevelEx()
 		return;
 	}
 	UE_LOG(GameGridGenerator, Log, TEXT("Set grid building block level extension done!"));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("SetGridBuildingBlockLevelEx ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGameGridGenerator::InitSetGridBuildingBlockLevelEx()
@@ -1073,6 +1140,10 @@ void AGameGridGenerator::SetGridFlyingBlockLevel()
 		Enum_GameGridGeneratorState::FindGridFlyingIsland,
 		true, ProgressWeight_SetGridFlyingBlockLevel)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("SetGridFlyingBlockLevel done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("SetGridFlyingBlockLevel ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -1084,7 +1155,7 @@ void AGameGridGenerator::InitSetGridFlyingBlockLevel()
 bool AGameGridGenerator::SetTileFlyingBlock(int32 Index, int32 CheckIndex, int32 BlockLevel)
 {
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	FStructGameGridPointData CheckData = GameGridPointsData[CheckIndex];
+	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
 	if (!CheckData.InTerrainRange
 		|| CheckData.PositionZ > FlyingBlockAltitudeRatio * pTG->GetTileAltitudeMultiplier()) {
 		Data.FlyingBlockLevel = BlockLevel;
@@ -1200,6 +1271,10 @@ void AGameGridGenerator::FindGridFlyingIsland()
 		Enum_GameGridGeneratorState::SetGridMarksAndCosts,
 		true, ProgressWeight_FindGridFlyingIsland)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("FindGridFlyingIsland done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("FindGridFlyingIsland ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -1216,7 +1291,7 @@ void AGameGridGenerator::FindTileFlyingIsLand(int32 Index)
 	}
 	else if (Data.FlyingBlockLevel >= 1) {
 		for (int32 i = Data.FlyingBlockLevel; i > 0; i--) {
-			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
+			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
 			for (int32 j = 0; j < Neighbors.Points.Num(); j++) {
 				FIntPoint key = Neighbors.Points[j];
 				if (!GameGridPointsIndices.Contains(key)) {
@@ -1298,6 +1373,10 @@ void AGameGridGenerator::SetGridMarks()
 	InitFindingMarkSeeds(MarkSeeds);
 	FindingMarkSeeds(MarkSeeds);
 	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarks done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarks ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGameGridGenerator::InitFindingMarkSeeds(TArray<int32>& Seeds)
@@ -1333,12 +1412,6 @@ void AGameGridGenerator::FindingMarkSeeds(TArray<int32>& Seeds)
 
 void AGameGridGenerator::InitGridMark(FStructGameGridMark& Mark)
 {
-	for (int32 i = 0; i < 3; i++)
-	{
-		/*Mark.MinCostsB1.Add(0.0);
-		Mark.MinCostsB2.Add(0.0);
-		Mark.MinCostsB3.Add(0.0);*/
-	}
 }
 
 int32 AGameGridGenerator::GetRandomFromSeeds(TArray<int32>& Seeds)
@@ -1381,7 +1454,7 @@ void AGameGridGenerator::SetGridMarkCosts()
 		{
 			IsBlock = true;
 		}
-		return pTG->GetTTBaseCost(IsBlock);
+		return pTG->GetTTBaseCost(IsBlock, GameGridPointsData[Next].TerrainType);
 	};
 
 	auto GridHeuristic = [&](const int32& Goal, const int32& Next) -> float {
@@ -1439,6 +1512,10 @@ void AGameGridGenerator::SetGridMarkCosts()
 	WorkflowState = Enum_GameGridGeneratorState::AddGridInstances;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarkCosts done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("SetGridMarkCosts ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGameGridGenerator::AddGridInstances()
@@ -1449,6 +1526,11 @@ void AGameGridGenerator::AddGridInstances()
 		WorkflowState = Enum_GameGridGeneratorState::Done;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 		UE_LOG(GameGridGenerator, Log, TEXT("Don't show grid!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("AddGridInstances ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+
 		return;
 	}
 
@@ -1458,6 +1540,10 @@ void AGameGridGenerator::AddGridInstances()
 		Enum_GameGridGeneratorState::Done,
 		true, ProgressWeight_AddGridInstances)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("AddGridInstances done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("AddGridInstances ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 
 }
@@ -1480,7 +1566,7 @@ int32 AGameGridGenerator::AddNormalRotISM(int32 Index, UInstancedStaticMeshCompo
 		return -1;
 	}
 
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	FVector Loc(GetPointPosition2D(Index).X, GetPointPosition2D(Index).Y, Data.AvgPositionZ + ZOffset);
 	FVector Scale(GridTileInstanceScale * InstanceScaleMultiplier);
 	
@@ -1674,6 +1760,14 @@ FIntPoint AGameGridGenerator::GetPointAxialCoord(int32 Index)
 void AGameGridGenerator::DoWorkflowDone()
 {
 	Progress = 1.0;
+
+	if (pGI && !pGI->pGG)
+	{
+		pGI->pGG = this;
+	}
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(ExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("TotalExecTimeMs=%f"), ExecTimeMs);
 }
 
 void AGameGridGenerator::FindNeighborTilesByRadius(TArray<FIntPoint>& NeighborTiles, 
@@ -1702,6 +1796,17 @@ void AGameGridGenerator::Tick(float DeltaTime)
 
 }
 
+bool AGameGridGenerator::GetPointDataByIndex(int32 Index, FStructGameGridPointData& Data)
+{
+	bool Flag = false;
+	if (Index >= 0 && Index < GameGridPointsData.Num())
+	{
+		Data = GameGridPointsData[Index];
+		Flag = true;
+	}
+	return Flag;
+}
+
 FVector AGameGridGenerator::GetGridNormalByIndex(int32 Index)
 {
 	return GameGridPointsData[Index].Normal;
@@ -1712,29 +1817,50 @@ int32 AGameGridGenerator::GetHexIndex(Hex& hex)
 	return GameGridPointsIndices[hex.ToIntPoint()];
 }
 
-void AGameGridGenerator::AddMouseOverGrid(Hex& MouseOverHex)
+int32 AGameGridGenerator::GetPointsDistance(int32 Index1, int32 Index2)
 {
-	int32 Index = GameGridPointsIndices[MouseOverHex.ToIntPoint()];
+	Hex hex1(GetPointAxialCoord(Index1));
+	Hex hex2(GetPointAxialCoord(Index2));
+	return Hex::Distance(hex1, hex2);
+}
 
-	if (IsBlock(Index) || IsIsland(Index)) {
-		return;
-	}
-
-	int32 InstanceIndex = AddNormalRotISM(Index, MouseOverInstMesh, MouseOverGridOffsetZ);
-	TArray<FIntPoint> NeighborTiles;
-	FindNeighborTilesByRadius(NeighborTiles, Index, MouseOverShowRadius);
-	for (int32 i = 0; i < NeighborTiles.Num(); i++)
+float AGameGridGenerator::GetMarkCost(int32 MarkNum, int32 TroopSizeIndex, int32 GridIndex)
+{
+	float Cost = -1.0f;
+	if (MarkNum < GameGridMarks.Num())
 	{
-		AddNormalRotISM(GameGridPointsIndices[NeighborTiles[i]], MouseOverInstMesh, MouseOverGridOffsetZ);
+		TMap<int32, float>& MarkCostMap = GameGridMarks[MarkNum].MinCosts[TroopSizeIndex].MinCostToAllPoints;
+		if (MarkCostMap.Contains(GridIndex))
+		{
+			Cost = MarkCostMap[GridIndex];
+		}
 	}
+	return Cost;
 }
 
-void AGameGridGenerator::RemoveMouseOverGrid()
-{
-	if (MouseOverInstMesh) {
-		MouseOverInstMesh->ClearInstances();
-	}
-}
+//void AGameGridGenerator::AddMouseOverGrid(Hex& MouseOverHex)
+//{
+//	int32 Index = GameGridPointsIndices[MouseOverHex.ToIntPoint()];
+//
+//	if (IsBlock(Index) || IsIsland(Index)) {
+//		return;
+//	}
+//
+//	int32 InstanceIndex = AddNormalRotISM(Index, MouseOverInstMesh, MouseOverGridOffsetZ);
+//	TArray<FIntPoint> NeighborTiles;
+//	FindNeighborTilesByRadius(NeighborTiles, Index, MouseOverShowRadius);
+//	for (int32 i = 0; i < NeighborTiles.Num(); i++)
+//	{
+//		AddNormalRotISM(GameGridPointsIndices[NeighborTiles[i]], MouseOverInstMesh, MouseOverGridOffsetZ);
+//	}
+//}
+
+//void AGameGridGenerator::RemoveMouseOverGrid()
+//{
+//	if (MouseOverInstMesh) {
+//		MouseOverInstMesh->ClearInstances();
+//	}
+//}
 
 bool AGameGridGenerator::GetSpawnTroopHexPos(Hex& TroopHex, int32 TroopSize, FVector& Pos)
 {
@@ -1777,7 +1903,7 @@ void AGameGridGenerator::AddTroopHexAreaBlocksL0(int32 Index, int32 TroopSize)
 	{
 		for (int32 i = 0; i < TroopSize - 1; i++)
 		{
-			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
 			int32 TileIndex;
 			for (int32 j = 0; j < Neighbors.Points.Num(); j++)
 			{
@@ -1803,10 +1929,10 @@ void AGameGridGenerator::AddTroopHexOutSideAreaBlocks(Hex& TroopHex, int32 Troop
 
 void AGameGridGenerator::AddTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	if (TroopSize > 1)
 	{
-		FStructGridDataNeighbors OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
+		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
 		int32 TileIndex;
 		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
 		{
@@ -1826,10 +1952,10 @@ void AGameGridGenerator::AddTroopHexOutSideAreaBlocksByNeighbors(int32 Index, in
 
 void AGameGridGenerator::AddTroopHexOutSideAreaBlocksRs(int32 Index)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange - 1; i++)
 	{
-		FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
 		int32 TileIndex;
 		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
 		{
@@ -1862,7 +1988,7 @@ void AGameGridGenerator::RemoveTroopHexFlag(int32 Index, int32 TroopSize)
 	{
 		for (int32 i = 0; i < TroopSize - 1; i++)
 		{
-			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
 			int32 TileIndex;
 			for (int32 j = 0; j < Neighbors.Points.Num(); j++)
 			{
@@ -1880,7 +2006,7 @@ void AGameGridGenerator::RemoveTroopHexFlag(int32 Index, int32 TroopSize)
 
 void AGameGridGenerator::ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	SetTileAreaBlockLevelByNeighbors(Index);
 	AddTileInstanceDataBlock(Index, Data.InstanceIndex);
 
@@ -1888,7 +2014,7 @@ void AGameGridGenerator::ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize)
 	{
 		for (int32 i = 0; i < TroopSize - 1; i++)
 		{
-			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
 			int32 TileIndex;
 			for (int32 j = 0; j < Neighbors.Points.Num(); j++)
 			{
@@ -1897,7 +2023,7 @@ void AGameGridGenerator::ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize)
 					continue;
 				}
 				TileIndex = GameGridPointsIndices[key];
-				FStructGameGridPointData NeighborData = GameGridPointsData[TileIndex];
+				FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
 				SetTileAreaBlockLevelByNeighbors(TileIndex);
 				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
 			}
@@ -1912,10 +2038,10 @@ void AGameGridGenerator::RemoveTroopHexOutSideAreaBlocks(int32 TroopIndex, int32
 
 void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	if (TroopSize > 1)
 	{
-		FStructGridDataNeighbors OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
+		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
 		int32 TileIndex;
 		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
 		{
@@ -1935,10 +2061,10 @@ void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, 
 
 void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksRs(int32 Index)
 {
-	FStructGameGridPointData Data = GameGridPointsData[Index];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange - 1; i++)
 	{
-		FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
 		int32 TileIndex;
 		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
 		{
@@ -1960,16 +2086,6 @@ void AGameGridGenerator::DebugGetGridMarkPoints(TArray<FVector>& Points)
 	{
 		Points.Add(GetPointPosition(GameGridMarks[i].Index));
 	}
-}
-
-bool AGameGridGenerator::DebugGetGridMarkAt(FStructGameGridMark& Mark, int32 Index)
-{
-	if (Index < GameGridMarks.Num())
-	{
-		Mark = GameGridMarks[Index];
-		return true;
-	}
-	return false;
 }
 
 void AGameGridGenerator::PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex, int32 BlockLv)

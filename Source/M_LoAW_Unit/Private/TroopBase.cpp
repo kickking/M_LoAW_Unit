@@ -6,9 +6,13 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
-#include "UnitStructDefine.h"
 #include "Components/DecalComponent.h"
-#include "UnitInput.h"
+#include "UnitStructDefine.h"
+#include "M_LoAW_GameGrid/Public/GameGridGenerator.h"
+#include "Kismet/GameplayStatics.h"
+#include "M_LoAW_Terrain/Public/AStarUtility.h"
+#include "M_LoAW_GridData/Public/GridDataStructDefine.h"
+#include "M_LoAW_Terrain/Public/TerrainGenerator.h"
 
 DEFINE_LOG_CATEGORY(TroopBase);
 
@@ -51,7 +55,7 @@ void ATroopBase::BeginPlay()
 
 void ATroopBase::Init()
 {
-	if (!GetGameInstance()) {
+	if (!GetGameInstance() || !GetGameGridGenerator() || !GetTerrainGenerator()) {
 		return;
 	}
 	
@@ -75,6 +79,26 @@ bool ATroopBase::GetGameInstance()
 		}
 	}
 	UE_LOG(TroopBase, Warning, TEXT("GetGameInstance Error!"));
+	return false;
+}
+
+bool ATroopBase::GetGameGridGenerator()
+{
+	if (pGI && pGI->pGG)
+	{
+		pGG = pGI->pGG;
+		return true;
+	}
+	return false;
+}
+
+bool ATroopBase::GetTerrainGenerator()
+{
+	if (pGI && pGI->pTG)
+	{
+		pTG = pGI->pTG;
+		return true;
+	}
 	return false;
 }
 
@@ -258,5 +282,88 @@ void ATroopBase::SelectUnit(const bool Select)
 	}
 	SelectedIndicatorDecal->SetHiddenInGame(!IsSelected);
 
+}
+
+void ATroopBase::FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path)
+{
+	
+	TStructAStarData<int32> FindPathCostData = {};
+	FindPathCostData.Frontier.Push(StartIndex, 0.0);
+	FindPathCostData.CameFrom.Add(StartIndex, -1);
+	FindPathCostData.CostSoFar.Add(StartIndex, 0.0);
+	FindPathCostData.Goal = GoalIndex;
+
+	auto NextPoint = [&](const int32& Current, int32& Next, int32& Index) -> bool
+		{
+			bool Flag = false;
+			if (pGG)
+			{
+				Flag = pGG->NextPoint(Current, Next, Index);
+			}
+			return Flag;
+		};
+
+	auto GridCost = [&](const int32& Current, const int32& Next) -> float 
+		{
+			float Cost = 0.f;
+			bool IsBlock = false;
+			FStructGameGridPointData PointData;
+			if (pGG && pGG->GetPointDataByIndex(Next, PointData))
+			{
+				if (PointData.IsLand || PointData.AreaBlockLevel < TroopAttributes->MapSize)
+				{
+					IsBlock = true;
+				}
+				Cost = GetMoveCostForTT(PointData.TerrainType, IsBlock);
+			}
+			return Cost;
+		};
+
+	auto GridHeuristic = [&](const int32& Goal, const int32& Next) -> float 
+		{
+			float H = 0.f;
+			if (pGG && pTG)
+			{
+				int32 Dist = pGG->GetPointsDistance(Goal, Next);
+				float DistCost = (float)Dist * pTG->GetTTBaseCostNormal();
+				H = DistCost;
+				int32 MarkNum = pGG->GetGridMarkNum();
+				float G2M, N2M, G2N;
+				for (int32 i = 0; i < MarkNum; i++)
+				{
+					G2M = pGG->GetMarkCost(i, TroopAttributes->MapSize - 1, Goal);
+					N2M = pGG->GetMarkCost(i, TroopAttributes->MapSize - 1, Next);
+					if (G2M >= 0.f && N2M > 0.f)
+					{
+						G2N = FMath::Abs<float>(G2M - N2M);
+						H = FMath::Max<float>(H, G2N);
+					}
+				}
+			}
+			return H;
+		};
+
+	AStarUtility::AStarSearchFunction<int32>(FindPathCostData, NextPoint, GridCost, GridHeuristic);
+	AStarUtility::ReconstructPath<int32>(GoalIndex, StartIndex, FindPathCostData.CameFrom, Path);
+}
+
+float ATroopBase::GetMoveCostForTT(Enum_TerrainType TT, bool IsBlock)
+{
+	float CostB = 0.f;
+	float CostT = 0.f;
+	if (pTG)
+	{
+		CostB = pTG->GetTTBaseCost(IsBlock, TT);
+	}
+	if (TroopAttributes)
+	{
+		TMap<Enum_TerrainType, float> MoveCosts = TroopAttributes->MoveCosts;
+		if (MoveCosts.Contains(TT))
+		{
+			CostT = MoveCosts[TT];
+		}
+	}
+	
+	return FMath::Max<float>(CostB, CostT);
 }
 

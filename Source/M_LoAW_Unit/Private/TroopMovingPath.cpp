@@ -41,6 +41,14 @@ void ATroopMovingPath::DrawPath(int32 Goal, int32 Start, const TMap<int32, int32
 	PathRender.CreateMeshAndDraw(this);
 }
 
+void ATroopMovingPath::DrawPath(const TArray<int32> Path)
+{
+	PathRender.ResetRender();
+	SetPathAllLineDatas(Path);
+	PathRender.SetMaterialIns(PathMaterialIns);
+	PathRender.CreateMeshAndDraw(this);
+}
+
 void ATroopMovingPath::SetPathAllLineDatas(const TArray<int32>& Path)
 {
 	int32 Num = Path.Num();

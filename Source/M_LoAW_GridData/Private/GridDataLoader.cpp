@@ -33,11 +33,19 @@ void AGridDataLoader::GetProgress(float& Out_Progress)
 	}
 }
 
+float AGridDataLoader::DebugGetPrintExecTimeMs(const FDateTime& StartTime)
+{
+	FDateTime EndTime = FDateTime::UtcNow();
+	float ElapsedMs = (EndTime - StartTime).GetTotalMilliseconds();
+	return ElapsedMs;
+}
+
 // Called when the game starts or when spawned
 void AGridDataLoader::BeginPlay()
 {
 	Super::BeginPlay();
 	WorkflowState = Enum_GridDataLoaderState::Init;
+	ExecTimeStart = FDateTime::UtcNow();
 	DoWorkFlow();
 }
 
@@ -84,6 +92,8 @@ void AGridDataLoader::DoWorkFlow()
 
 void AGridDataLoader::InitWorkflow()
 {
+	TmpExecTimeStart = FDateTime::UtcNow();
+	
 	FTimerHandle TimerHandle;
 
 	InitLoopData();
@@ -98,6 +108,10 @@ void AGridDataLoader::InitWorkflow()
 	WorkflowState = Enum_GridDataLoaderState::LoadParams;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GridDataLoader, Log, TEXT("%s: Init workflow done!"), *LoaderName);
+
+	float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GridDataLoader, Log, TEXT("%s: InitWorkflow ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool AGridDataLoader::GetGameInstance()
@@ -297,6 +311,10 @@ void AGridDataLoader::LoadParams()
 	WorkflowState = Enum_GridDataLoaderState::InitProgress;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GridDataLoader, Log, TEXT("%s: Load params done!"), *LoaderName);
+
+	float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GridDataLoader, Log, TEXT("%s: LoadParams ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool AGridDataLoader::ParseParams(const FString& line)
@@ -334,6 +352,10 @@ void AGridDataLoader::InitProgress()
 	WorkflowState = Enum_GridDataLoaderState::LoadPointIndices;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GridDataLoader, Log, TEXT("%s: Init progress done!"), *LoaderName);
+
+	float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GridDataLoader, Log, TEXT("%s: InitProgress ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGridDataLoader::InitProgressTotal()
@@ -356,6 +378,10 @@ void AGridDataLoader::LoadPointIndices()
 		Enum_GridDataLoaderState::LoadPoints, ProgressWeight_LoadPointIndices))
 	{
 		UE_LOG(GridDataLoader, Log, TEXT("%s: Load point indices done!"), *LoaderName);
+
+		float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GridDataLoader, Log, TEXT("%s: LoadPointIndices ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -387,6 +413,10 @@ void AGridDataLoader::LoadPoints()
 		Enum_GridDataLoaderState::LoadNeighbors, ProgressWeight_LoadPoints))
 	{
 		UE_LOG(GridDataLoader, Log, TEXT("%s: Load points done!"), *LoaderName);
+
+		float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GridDataLoader, Log, TEXT("%s: LoadPoints ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -456,6 +486,10 @@ void AGridDataLoader::LoadNeighborsFromFile()
 	WorkflowState = Enum_GridDataLoaderState::CreatePointsVertices;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, LoadNeighborsLoopData.Rate, false);
 	UE_LOG(GridDataLoader, Log, TEXT("%s: Load neighbors done!"), *LoaderName);
+
+	float ExecTimeMs = DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GridDataLoader, Log, TEXT("%s: LoadNeighborsFromFile ExecTimeMs=%f"), *LoaderName, ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void AGridDataLoader::CreateNeighborPath(FString& NeighborPath, int32 Radius)
@@ -521,7 +555,7 @@ void AGridDataLoader::ParseNeighbors(const FString& Str, int32 Index, int32 Radi
 	AddNeighbors(Index, Neighbors);
 }
 
-void AGridDataLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors Neighbors)
+void AGridDataLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors& Neighbors)
 {
 }
 

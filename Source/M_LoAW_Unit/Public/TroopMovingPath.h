@@ -46,6 +46,7 @@ public:
 
 public:
 	void DrawPath(int32 Goal, int32 Start, const TMap<int32, int32>& CameFrom);
+	void DrawPath(const TArray<int32> Path);
 
 private:
 	void SetPathAllLineDatas(const TArray<int32>& Path);

@@ -21,11 +21,13 @@ public:
 	TArray<FStructGridData> GameGridPoints;
 	FStructGridDataParam GameGridParam;
 	bool IsGameGridLoaded = false;
+	TObjectPtr<class AGameGridGenerator> pGG = nullptr;
 
 	TMap<FIntPoint, int32> TerrainGridPointIndices;
 	TArray<FStructGridData> TerrainGridPoints;
 	FStructGridDataParam TerrainGridParam;
 	bool IsTerrainGridLoaded = false;
+	TObjectPtr<class ATerrainGenerator> pTG = nullptr;
 
 	UPROPERTY(BlueprintReadWrite)
 	bool IsGridDataLoaded = false;

@@ -299,6 +299,14 @@ public:
 	}
 
 	template <class T>
+	FORCEINLINE static void ClearBFSData(TStructBFSData<T>& BFSData)
+	{
+		BFSData.Seed.Empty();
+		BFSData.Frontier.Empty();
+		BFSData.Reached.Empty();
+	}
+
+	template <class T>
 	FORCEINLINE static void ClearAStarData(TStructAStarData<T>& AStarData)
 	{
 		AStarData.Frontier.Empty();

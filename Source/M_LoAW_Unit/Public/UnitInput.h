@@ -8,8 +8,6 @@
 
 DECLARE_LOG_CATEGORY_EXTERN(UnitInput, Log, All);
 
-#define COLLISION_UNITSELECT ECC_GameTraceChannel1
-
 UCLASS()
 class M_LOAW_UNIT_API AUnitInput : public AActor
 {
@@ -24,7 +22,7 @@ private:
 	TObjectPtr<class ATerrainInput> pTI;
 	TObjectPtr<class AGameGridGenerator> pGG;
 
-	TObjectPtr<class ATroopMovingPath> TestGridMarkPath;
+	TObjectPtr<class ATroopMovingPath> TroopPath;
 
 	int32 MouseOverGridIndex = -1;
 
@@ -59,7 +57,7 @@ private:
 	bool GetTerrainInput();
 	bool GetGameGridGenerator();
 
-	void CreateTestPath();
+	void CreateTroopPath();
 
 	void CheckMouseOver();
 	void MouseOverGrid(const FVector2D& MousePos);

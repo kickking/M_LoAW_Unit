@@ -39,7 +39,7 @@ protected:
 	virtual void ParsePointLine(const FString& line) override;
 	virtual void AddPoint(FStructGridData Data) override;
 
-	virtual void AddNeighbors(int32 Index, FStructGridDataNeighbors Neighbors) override;
+	virtual void AddNeighbors(int32 Index, FStructGridDataNeighbors& Neighbors) override;
 	virtual bool PointIndicesContains(FIntPoint Point) override;
 
 	virtual void CreatePointsVertices() override;

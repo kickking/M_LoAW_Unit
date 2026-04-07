@@ -113,6 +113,9 @@ private:
 
 	TStructAStarData<int32> SetMarkCostsData = {};
 
+	FDateTime ExecTimeStart;
+	FDateTime TmpExecTimeStart;
+
 protected:
 	//Mesh
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|InstMesh")
@@ -373,7 +376,11 @@ private:
 	void CheckAreaConnection();
 	void InitCheckAreaConnection();
 	void BreakMABToChunk();
+
+public:
 	bool NextPoint(const int32& Current, int32& Next, int32& Index);
+
+private:	
 	void AddMABChunk();
 	void CheckChunksAreaConnection();
 	bool FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex);
@@ -472,14 +479,25 @@ public:
 	}
 
 public:
+	bool GetPointDataByIndex(int32 Index, FStructGameGridPointData& Data);
+
+public:
 	FVector GetGridNormalByIndex(int32 Index);
 
 public:
 	int32 GetHexIndex(Hex& hex);
 
 public:
-	void AddMouseOverGrid(Hex& MouseOverHex);
-	void RemoveMouseOverGrid();
+	int32 GetPointsDistance(int32 Index1, int32 Index2);
+	FORCEINLINE int32 GetGridMarkNum()
+	{
+		return GridMarkNum;
+	}
+	float GetMarkCost(int32 MarkNum, int32 TroopSizeIndex, int32 GridIndex);
+
+//public:
+//	void AddMouseOverGrid(Hex& MouseOverHex);
+//	void RemoveMouseOverGrid();
 
 public:
 	bool GetSpawnTroopHexPos(Hex& TroopHex, int32 TroopSize, FVector& Pos);
@@ -514,7 +532,6 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void DebugGetGridMarkPoints(TArray<FVector>& Points);
 
-	bool DebugGetGridMarkAt(FStructGameGridMark& Mark, int32 Index = 0);
 public:
 	void PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex = 0, int32 BlockLv = 1);
 };

@@ -4,6 +4,7 @@
 #include "GameGridLoader.h"
 #include <kismet/KismetStringLibrary.h>
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
+#include "M_LoAW_GridData/Public/GridDataLoader.h"
 
 DEFINE_LOG_CATEGORY(GameGridLoader);
 
@@ -58,7 +59,7 @@ void AGameGridLoader::AddPoint(FStructGridData Data)
 	pGI->GameGridPoints.Add(Data);
 }
 
-void AGameGridLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors Neighbors)
+void AGameGridLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors& Neighbors)
 {
 	pGI->GameGridPoints[Index].Neighbors.Add(Neighbors);
 }
@@ -76,6 +77,10 @@ void AGameGridLoader::CreatePointsVertices()
 		true, ProgressWeight_CreatePointsVertices)) 
 	{
 		UE_LOG(GameGridLoader, Log, TEXT("Create pointns vertices done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridLoader, Log, TEXT("CreatePointsVertices ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -107,5 +112,8 @@ void AGameGridLoader::AddPosition2D(int32 Index, FVector2D Position2D)
 void AGameGridLoader::DoWorkFlowDone()
 {
 	pGI->IsGameGridLoaded = true;
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(ExecTimeStart);
+	UE_LOG(GameGridLoader, Log, TEXT("TotalExecTimeMs=%f"), ExecTimeMs);
 }
 

@@ -51,6 +51,9 @@ protected:
 
 	class UGridDataGameInstance* pGI;
 
+	FDateTime ExecTimeStart;
+	FDateTime TmpExecTimeStart;
+
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData LoadPointIndicesLoopData;
@@ -104,6 +107,9 @@ public:
 		return WorkflowState == Enum_GridDataLoaderState::Done;
 	}
 
+public:
+	static float DebugGetPrintExecTimeMs(const FDateTime& StartTime);
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -135,7 +141,7 @@ protected:
 	virtual bool LoadNeighbors(int32 Radius);
 	virtual void ParseNeighborsLine(const FString& Str, int32 Index, int32 Radius);
 	virtual void ParseNeighbors(const FString& Str, int32 Index, int32 Radius);
-	virtual void AddNeighbors(int32 Index, FStructGridDataNeighbors Neighbors);
+	virtual void AddNeighbors(int32 Index, FStructGridDataNeighbors& Neighbors);
 	virtual bool PointIndicesContains(FIntPoint Point);
 
 	virtual void CreatePointsVertices();

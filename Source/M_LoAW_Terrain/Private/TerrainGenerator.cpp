@@ -10,6 +10,7 @@
 #include "M_LoAW_GridData/Public/Quad.h"
 #include "AStarUtility.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
+#include "M_LoAW_GridData/Public/GridDataLoader.h"
 
 DEFINE_LOG_CATEGORY(TerrainGenerator);
 
@@ -23,13 +24,11 @@ ATerrainGenerator::ATerrainGenerator()
 	TerrainMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMesh"));
 	this->SetRootComponent(TerrainMesh);
 	TerrainMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	//TerrainMesh->SetRenderCustomDepth(true);
 
 	WaterMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("WaterMesh"));
 	WaterMesh->SetupAttachment(TerrainMesh);
 	WaterMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	WaterMesh->SetWorldLocation(FVector(0.0, 0.0, -1.0));
-	//WaterMesh->SetRenderCustomDepth(true);
 
 	BindDelegate();
 }
@@ -40,6 +39,7 @@ void ATerrainGenerator::BeginPlay()
 	Super::BeginPlay();
 	
 	WorkflowState = Enum_TerrainGeneratorState::InitWorkflow;
+	ExecTimeStart = FDateTime::UtcNow();
 	DoWorkFlow();
 }
 
@@ -114,6 +114,8 @@ void ATerrainGenerator::DoWorkFlow()
 
 void ATerrainGenerator::InitWorkflow()
 {
+	TmpExecTimeStart = FDateTime::UtcNow();
+	
 	FTimerHandle TimerHandle;
 	if (!GetGameInstance() || !InitNoise() || !CheckMaterialSetting()) {
 		WorkflowState = Enum_TerrainGeneratorState::Error;
@@ -130,6 +132,10 @@ void ATerrainGenerator::InitWorkflow()
 
 	WorkflowState = Enum_TerrainGeneratorState::CreateVertices;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("InitWorkflow ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool ATerrainGenerator::GetGameInstance()
@@ -296,6 +302,10 @@ void ATerrainGenerator::CreateVertices()
 	FTimerHandle TimerHandle;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, CreateVerticesLoopData.Rate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Create vertices done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateVertices ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 bool ATerrainGenerator::CreateVertex(int32 X, int32 Y, float& OutRatioStd, float& OutRatio)
@@ -315,7 +325,7 @@ bool ATerrainGenerator::CreateVertex(int32 X, int32 Y, float& OutRatioStd, float
 
 void ATerrainGenerator::AddVertex(FStructTerrainMeshPointData& Data, float& OutRatioStd, float& OutRatio)
 {
-	FStructGridData GridPoint = pGI->TerrainGridPoints[Data.GridDataIndex];
+	const FStructGridData& GridPoint = pGI->TerrainGridPoints[Data.GridDataIndex];
 	float VX = GridPoint.Position2D.X;
 	float VY = GridPoint.Position2D.Y;
 	float VZ = GetAltitude(GridPoint.AxialCoord.X, GridPoint.AxialCoord.Y, 
@@ -528,6 +538,10 @@ void ATerrainGenerator::ReMappingZ()
 		Enum_TerrainGeneratorState::SetBlockLevel,
 		true, ProgressWeight_ReMappingZ)) {
 		UE_LOG(TerrainGenerator, Log, TEXT("ReMappingZ done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("ReMappingZ ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -557,6 +571,10 @@ void ATerrainGenerator::SetBlockLevel()
 		Enum_TerrainGeneratorState::SetBlockLevelEx,
 		true, ProgressWeight_SetBlockLevel)) {
 		UE_LOG(TerrainGenerator, Log, TEXT("SetBlockLevel done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("SetBlockLevel ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -593,7 +611,7 @@ void ATerrainGenerator::SetBlockLevelByNeighbors(int32 Index)
 
 bool ATerrainGenerator::SetBlockLevelByNeighbor(FStructTerrainMeshPointData& Data, int32 Index)
 {
-	FStructGridDataNeighbors Neighbors = pGI->TerrainGridPoints[Data.GridDataIndex].Neighbors[Index];
+	FStructGridDataNeighbors& Neighbors = pGI->TerrainGridPoints[Data.GridDataIndex].Neighbors[Index];
 	int32 NIndex = 0;
 	for (int32 i = 0; i < Neighbors.Points.Num(); i++)
 	{
@@ -617,6 +635,11 @@ void ATerrainGenerator::SetBlockLevelEx()
 		WorkflowState = Enum_TerrainGeneratorState::CreateRiver;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("Set block level extension done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("SetBlockLevelEx ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+
 		return;
 	}
 
@@ -645,6 +668,10 @@ void ATerrainGenerator::SetBlockLevelEx()
 		return;
 	}
 	UE_LOG(TerrainGenerator, Log, TEXT("Set block level extension done!"));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("SetBlockLevelEx ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::InitSetBlockLevelEx()
@@ -658,8 +685,8 @@ void ATerrainGenerator::SetBlockLevelExByNeighbors(int32 Index)
 	int32 NeighborRange = pGI->TerrainGridParam.NeighborRange;
 	if (Data.BlockLevel == (BlockLevelMax - NeighborRange))
 	{
-		FStructGridData GridData = pGI->TerrainGridPoints[Data.GridDataIndex];
-		FStructGridDataNeighbors OutSideNeighbors = GridData.Neighbors[GridData.Neighbors.Num() - 1];
+		FStructGridData& GridData = pGI->TerrainGridPoints[Data.GridDataIndex];
+		FStructGridDataNeighbors& OutSideNeighbors = GridData.Neighbors[GridData.Neighbors.Num() - 1];
 		int32 BlockLvMin = BlockLevelMax;
 		int32 CurrentBlockLv = Data.BlockLevel;
 		int32 NIndex = 0;
@@ -731,12 +758,16 @@ void ATerrainGenerator::AddRiverEndPoints()
 		Enum_TerrainGeneratorState::DivideUpperRiver,
 		true, ProgressWeight_AddRiverEndPoints)) {
 		UE_LOG(TerrainGenerator, Log, TEXT("AddRiverEndPoints done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("AddRiverEndPoints ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
 void ATerrainGenerator::AddRiverEndPoint(int32 Index)
 {
-	FStructTerrainMeshPointData Data = TerrainMeshPointsData[Index];
+	FStructTerrainMeshPointData& Data = TerrainMeshPointsData[Index];
 
 	if (Data.PositionZRatio >= UpperRiverLimitZRatio) {
 		UpperRiverIndices.Add(TerrainMeshPointsIndices[pGI->TerrainGridPoints[Data.GridDataIndex].AxialCoord]);
@@ -779,6 +810,10 @@ void ATerrainGenerator::DivideUpperRiverEndPointsIntoChunks()
 		WorkflowState = Enum_TerrainGeneratorState::DivideLowerRiver;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, UpperRiverDivideLoopData.Rate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("Divide UpperRiver EndPoints Into Chunks done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("DivideUpperRiverEndPointsIntoChunks ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -800,12 +835,16 @@ void ATerrainGenerator::DivideLowerRiverEndPointsIntoChunks()
 		WorkflowState = Enum_TerrainGeneratorState::ChunkToOnePoint;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, LowerRiverDivideLoopData.Rate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("Divide LowerRiver EndPoints Into Chunks done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("DivideLowerRiverEndPointsIntoChunks ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
 bool ATerrainGenerator::NextPoint(const int32& Current, int32& Next, int32& Index)
 {
-	FStructGridDataNeighbors Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
+	FStructGridDataNeighbors& Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
 	if (Index < Neighbors.Points.Num()) {
 		FIntPoint key = Neighbors.Points[Index];
 		if (TerrainMeshPointsIndices.Contains(key)) {
@@ -836,6 +875,10 @@ void ATerrainGenerator::RiverChunkToOnePoint()
 	WorkflowState = Enum_TerrainGeneratorState::CreateRiverLine;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("RiverChunkToOnePoint done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("RiverChunkToOnePoint ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::ChunkToOnePoint(TArray<TSet<int32>>& Chunk, TArray<int32>& EndPoints)
@@ -867,6 +910,10 @@ void ATerrainGenerator::CreateRiverLine()
 	WorkflowState = Enum_TerrainGeneratorState::FindRiverLines;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("CreateRiverLine done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateRiverLine ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CreateRiverLinePointDatas()
@@ -950,6 +997,10 @@ void ATerrainGenerator::FindRiverLines()
 	WorkflowState = Enum_TerrainGeneratorState::DigRiverLine;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("FindRiverLines done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("FindRiverLines ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CalRiverNoiseSampleRotValue(int32 Total, int32 Index)
@@ -1007,12 +1058,13 @@ void ATerrainGenerator::DigRiverLine()
 	TArray<int32> Indices = { 0, 0 };
 	int32 Count = 0;
 	bool SaveLoopFlag = false;
+	TStructBFSData<int32> BFSData;
 
 	int32 i = DigRiverLineLoopData.IndexSaved[0];
 	for (; i < RiverLinePointDatas.Num(); i++)
 	{
 		Indices[0] = i;
-		FStructRiverLinePointData LinePointData = RiverLinePointDatas[i];
+		FStructRiverLinePointData& LinePointData = RiverLinePointDatas[i];
 
 		int32 j = 0;
 		if (!DigRiverLineLoopData.HasInitialized) {
@@ -1047,7 +1099,7 @@ void ATerrainGenerator::DigRiverLine()
 
 			UnitLineRisingStep = FMath::Abs(CurrentLineDepthRatio) / RiverDepthRisingStep;
 
-			TStructBFSData<int32> BFSData;
+			AStarUtility::ClearBFSData<int32>(BFSData);
 			BFSData.Frontier.Enqueue(CurrentLinePointIndex);
 			BFSData.Reached.Add(CurrentLinePointIndex);
 			AStarUtility::BFSFunction<int32>(BFSData,
@@ -1089,6 +1141,10 @@ void ATerrainGenerator::DigRiverLine()
 	WorkflowState = Enum_TerrainGeneratorState::DigRiverPool;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("DigRiverLine done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("DigRiverLine ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 int32 ATerrainGenerator::GetTotalRiverLinePointNum()
@@ -1104,7 +1160,7 @@ int32 ATerrainGenerator::GetTotalRiverLinePointNum()
 float ATerrainGenerator::FindRiverBlockZByNeighbor(int32 Index)
 {
 	float BlockZRatio = -1.0;
-	FStructGridDataNeighbors Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Index].GridDataIndex].Neighbors[0];
+	FStructGridDataNeighbors& Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Index].GridDataIndex].Neighbors[0];
 	for (int32 i = 0; i < Neighbors.Points.Num(); i++) {
 		FIntPoint key = Neighbors.Points[i];
 		if (TerrainMeshPointsIndices.Contains(key)) {
@@ -1151,7 +1207,7 @@ bool ATerrainGenerator::DigRiverNextPoint(const int32& Current, int32& Next,
 		float X = diff / UnitLineRisingStep;
 		float ZRatio = X < 0.5 ? FMath::Pow(X, 5.0) * 16.0 : 1 - FMath::Pow(-2.0 * X + 2.0, 5.0) / 2.0;
 		ZRatio *= CurrentLineDepthRatio;
-		FStructGridDataNeighbors Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
+		FStructGridDataNeighbors& Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
 		if (Index < Neighbors.Points.Num()) {
 			FIntPoint key = Neighbors.Points[Index];
 			if (TerrainMeshPointsIndices.Contains(key)) {
@@ -1183,6 +1239,11 @@ void ATerrainGenerator::DigRiverPool()
 		WorkflowState = Enum_TerrainGeneratorState::CreateVertexColorsForAMTB;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("DigRiverPool done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("DigRiverPool ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+		return;
 	}
 	
 	TArray<int32> Indices = { 0, 0 };
@@ -1193,7 +1254,7 @@ void ATerrainGenerator::DigRiverPool()
 	for (; i < RiverLinePointDatas.Num(); i++)
 	{
 		Indices[0] = i;
-		FStructRiverLinePointData LinePointData = RiverLinePointDatas[i];
+		FStructRiverLinePointData& LinePointData = RiverLinePointDatas[i];
 
 		int32 j = 0;
 		if (!DigRiverPoolLoopData.HasInitialized) {
@@ -1261,6 +1322,10 @@ void ATerrainGenerator::DigRiverPool()
 	WorkflowState = Enum_TerrainGeneratorState::CombinePoolToTerrain;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("DigRiverPool done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("DigRiverPool ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::UpdateRiverPoolZ(int32 Index, float ZRatio)
@@ -1278,7 +1343,7 @@ bool ATerrainGenerator::DigRiverPoolNextPoint(const int32& Current, int32& Next,
 		float X = diff / UnitLineRisingStep;
 		float ZRatio = X < 0.5 ? FMath::Pow(X, 5.0) * 16.0 : 1 - FMath::Pow(-2.0 * X + 2.0, 5.0) / 2.0;
 		ZRatio *= CurrentLineDepthRatio;
-		FStructGridDataNeighbors Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
+		FStructGridDataNeighbors& Neighbors = pGI->TerrainGridPoints[TerrainMeshPointsData[Current].GridDataIndex].Neighbors[0];
 		if (Index < Neighbors.Points.Num()) {
 			FIntPoint key = Neighbors.Points[Index];
 			if (TerrainMeshPointsIndices.Contains(key)) {
@@ -1319,6 +1384,10 @@ void ATerrainGenerator::CombinePoolToTerrain()
 	WorkflowState = Enum_TerrainGeneratorState::CreateVertexColorsForAMTB;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("CombinePoolToTerrain done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CombinePoolToTerrain ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 FIntPoint ATerrainGenerator::GetPointAxialCoord(int32 Index)
@@ -1353,6 +1422,10 @@ void ATerrainGenerator::CreateVertexColorsForAMTB()
 		Enum_TerrainGeneratorState::CreateTriangles,
 		true, ProgressWeight_CreateVertexColorsForAMTB)) {
 		UE_LOG(TerrainGenerator, Log, TEXT("CreateVertexColorsForAMTB done."));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(TerrainGenerator, Log, TEXT("CreateVertexColorsForAMTB ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
 	}
 }
 
@@ -1440,6 +1513,10 @@ void ATerrainGenerator::CreateTriangles()
 	FTimerHandle TimerHandle;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, CreateTrianglesLoopData.Rate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Create triangles done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateTriangles ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::FindTopRightSquareVertices(int32 Index, 
@@ -1538,6 +1615,10 @@ void ATerrainGenerator::CalNormalsInit()
 	WorkflowState = Enum_TerrainGeneratorState::CalNormalsAcc;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, CalNormalsInitLoopData.Rate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Calculate normals initialization done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CalNormalsInit ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CalNormalsAcc()
@@ -1569,6 +1650,10 @@ void ATerrainGenerator::CalNormalsAcc()
 	WorkflowState = Enum_TerrainGeneratorState::NormalizeNormals;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, CalNormalsAccLoopData.Rate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Calculate normals accumulation done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CalNormalsAcc ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CalTriangleNormalForVertex(int32 TriangleIndex)
@@ -1620,6 +1705,10 @@ void ATerrainGenerator::NormalizeNormals()
 	WorkflowState = Enum_TerrainGeneratorState::DrawLandMesh;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, NormalizeNormalsLoopData.Rate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Normalize normals done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("NormalizeNormals ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::AddNormal(int32 Index)
@@ -1654,6 +1743,10 @@ void ATerrainGenerator::CreateWaterfall()
 	WorkflowState = Enum_TerrainGeneratorState::Done;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(TerrainGenerator, Log, TEXT("Create waterfall done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateWaterfall ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CreateWaterfallAnim()
@@ -1950,7 +2043,7 @@ void ATerrainGenerator::AddWaterfallMist()
 {
 	for (int32 i = 0; i < RiverLinePointDatas.Num(); i++)
 	{
-		FStructRiverLinePointData Data = RiverLinePointDatas[i];
+		FStructRiverLinePointData& Data = RiverLinePointDatas[i];
 		if (!Data.HasWaterfall) {
 			continue;
 		}
@@ -1974,6 +2067,10 @@ void ATerrainGenerator::CreateWater()
 	}
 
 	UE_LOG(TerrainGenerator, Log, TEXT("Create water done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateWater ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::CreateWaterPlane()
@@ -2056,6 +2153,10 @@ void ATerrainGenerator::CreateTerrainMesh()
 	TerrainMesh->bUseComplexAsSimpleCollision = false;
 
 	UE_LOG(TerrainGenerator, Log, TEXT("Create terrain mesh done."));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("CreateTerrainMesh ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
 void ATerrainGenerator::SetTerrainMaterial()
@@ -2066,6 +2167,13 @@ void ATerrainGenerator::SetTerrainMaterial()
 void ATerrainGenerator::DoWorkflowDone()
 {
 	Progress = 1.0;
+
+	if (pGI && !pGI->pTG)
+	{
+		pGI->pTG = this;
+	}
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(ExecTimeStart);
+	UE_LOG(TerrainGenerator, Log, TEXT("TotalExecTimeMs=%f"), ExecTimeMs);
 }
 
 // Called every frame
@@ -2208,7 +2316,7 @@ int32 ATerrainGenerator::GetScalarStep(float Scalar, float Lower, float Upper)
 	return Ret;
 }
 
-float ATerrainGenerator::GetTTBaseCost(bool IsBlock)
+float ATerrainGenerator::GetTTBaseCost(bool IsBlock, Enum_TerrainType TT)
 {
 	if (IsBlock) {
 		return TTBaseCostBlock;

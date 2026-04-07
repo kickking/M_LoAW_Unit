@@ -3,6 +3,7 @@
 
 #include "TerrainGridLoader.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
+#include "M_LoAW_GridData/Public/GridDataLoader.h"
 
 DEFINE_LOG_CATEGORY(TerrainGridLoader);
 
@@ -51,7 +52,7 @@ void ATerrainGridLoader::AddPoint(FStructGridData Data)
 	pGI->TerrainGridPoints.Add(Data);
 }
 
-void ATerrainGridLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors Neighbors)
+void ATerrainGridLoader::AddNeighbors(int32 Index, FStructGridDataNeighbors& Neighbors)
 {
 	pGI->TerrainGridPoints[Index].Neighbors.Add(Neighbors);
 }
@@ -64,4 +65,7 @@ bool ATerrainGridLoader::PointIndicesContains(FIntPoint Point)
 void ATerrainGridLoader::DoWorkFlowDone()
 {
 	pGI->IsTerrainGridLoaded = true;
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(ExecTimeStart);
+	UE_LOG(TerrainGridLoader, Log, TEXT("TotalExecTimeMs=%f"), ExecTimeMs);
 }

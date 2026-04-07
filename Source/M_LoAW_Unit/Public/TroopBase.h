@@ -4,12 +4,15 @@
 
 #include "UnitEnumDefine.h"
 #include "UnitSelectableInterface.h"
+#include "M_LoAW_Terrain/Public/TerrainGenerator.h"
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "TroopBase.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(TroopBase, Log, All);
+
+#define COLLISION_UNITSELECT ECC_GameTraceChannel1
 
 UCLASS()
 class M_LOAW_UNIT_API ATroopBase : public APawn, public IUnitSelectableInterface
@@ -37,6 +40,8 @@ private:
 	TArray<FVector> SelectedIndicatorNormals;
 
 	TObjectPtr<class UGridDataGameInstance> pGI;
+	TObjectPtr<class AGameGridGenerator> pGG;
+	TObjectPtr<class ATerrainGenerator> pTG;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Data", meta = (AllowPrivateAccess = "true"))
 	ETroopTypes TroopType = ETroopTypes::None;
@@ -50,9 +55,14 @@ private:
 
 	int32 OccGameGridIndex = -1;
 
+	TArray<int32> MovingPath = {};
+
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Param")
 	float TroopScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Param")
+	int32 PathMaxNumSeg = 5;
 
 public:
 	// Sets default values for this pawn's properties
@@ -65,6 +75,9 @@ protected:
 private:
 	void Init();
 	bool GetGameInstance();
+	bool GetGameGridGenerator();
+	bool GetTerrainGenerator();
+
 	bool InitTroopAttributes();
 	void InitTroopSphere();
 	void InitTroopMesh();
@@ -108,4 +121,9 @@ public:
 		return OccGameGridIndex;
 	}
 
+public:
+	void FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path);
+
+private:
+	float GetMoveCostForTT(Enum_TerrainType TT, bool IsBlock);
 };

@@ -145,6 +145,9 @@ private:
 	TArray<FStructWaterfallRenderData> WaterfallRenderDatas = {};
 	float CurrentWaterfallRadius = 0.0;
 
+	FDateTime ExecTimeStart;
+	FDateTime TmpExecTimeStart;
+
 protected:
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly)
 	class UProceduralMeshComponent* TerrainMesh;
@@ -665,7 +668,12 @@ private:
 	int32 GetScalarStep(float Scalar, float Lower, float Upper);
 
 public:
-	float GetTTBaseCost(bool IsBlock);
+	float GetTTBaseCost(bool IsBlock, Enum_TerrainType TT);
+
+	FORCEINLINE float GetTTBaseCostNormal()
+	{
+		return TTBaseCostNormal;
+	}
 
 public:
 	bool HasTreeAt(const FVector2D& Point);
