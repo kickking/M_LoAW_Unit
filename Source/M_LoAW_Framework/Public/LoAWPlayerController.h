@@ -24,9 +24,6 @@ private:
 	TObjectPtr<class UInputMappingContext> TerrainInputMappingContext;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<class UInputMappingContext> GameGridInputMappingContext;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UInputMappingContext> UnitInputMappingContext;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Input", meta = (AllowPrivateAccess = "true"))

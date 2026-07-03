@@ -58,7 +58,7 @@ bool ATestSpawnTroops::GetGameInstance()
 	UWorld* world = GetWorld();
 	if (world) {
 		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
-		if (pGI && pGI->IsGameGridLoaded) {
+		if (pGI) {
 			return true;
 		}
 	}
@@ -143,14 +143,16 @@ void ATestSpawnTroops::AddTroopQueue(ATroopBase* pTroop, Hex& hex)
 			TObjectPtr<ATroopBase> Removed;
 			if (SpawnedTroops.Dequeue(Removed))
 			{
-				pGG->RemoveTroopHexAreaBlocks(Removed->GetOGGIndex(), Removed->GetTroopAttributes()->MapSize);
-				pGG->RemoveTroopHexOutSideAreaBlocks(Removed->GetOGGIndex(), Removed->GetTroopAttributes()->MapSize);
+				pGG->RemoveTroopBlocks(Removed->GetOGGIndex(), Removed->GetTroopAttributes()->MapSize);
+				//pGG->ResetOutSideAffectedTroopBlocks(Removed->GetOGGIndex(), Removed->GetTroopAttributes()->MapSize);
 				Removed->Destroy();
 			}
 		}
+
+		int32 TroopIndex = pGG->GetHexIndex(hex);
 		SpawnedTroops.Enqueue(pTroop);
-		pGG->AddTroopHexAreaBlocks(hex, pTroop->GetTroopAttributes()->MapSize);
-		pGG->AddTroopHexOutSideAreaBlocks(hex, pTroop->GetTroopAttributes()->MapSize);
+		pGG->AddTroopBlocks(TroopIndex, pTroop->GetTroopAttributes()->MapSize);
+		//pGG->AddOutSideTroopBlocks(hex, pTroop->GetTroopAttributes()->MapSize);
 	}
 	
 }

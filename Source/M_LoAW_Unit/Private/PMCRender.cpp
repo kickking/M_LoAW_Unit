@@ -28,6 +28,7 @@ void PMCRender::ResetRender()
 
 	UsePostProcess = false;
 	StencilValue = -1;
+	RelativeLoc = FVector(0.f);
 }
 
 void PMCRender::CreateMeshAndDraw(AActor* Outer)
@@ -38,13 +39,14 @@ void PMCRender::CreateMeshAndDraw(AActor* Outer)
 	{
 		Outer->SetRootComponent(MeshComp);
 		MeshComp->RegisterComponent();
+		MeshComp->SetRelativeLocation(RelativeLoc);
 		if (UsePostProcess)
 		{
 			MeshComp->bRenderCustomDepth = true;
 			MeshComp->SetCustomDepthStencilValue(StencilValue);
 		}
 		MeshComp->SetCastShadow(IsCastShadow);
-
+		MeshComp->SetReceivesDecals(IsReceivesDecals);
 
 		MeshComp->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, 
 			TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);

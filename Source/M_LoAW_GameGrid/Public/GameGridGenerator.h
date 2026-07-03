@@ -28,7 +28,7 @@ enum class Enum_GameGridGeneratorState : uint8
 	AddTreeInstances,
 
 	SetGridAreaBlockLevel,
-	SetGridAreaBlockLevelEx,
+	//SetGridAreaBlockLevelEx,
 
 	CheckAreaConnection,
 	InitCheckAreaConnection,
@@ -41,7 +41,7 @@ enum class Enum_GameGridGeneratorState : uint8
 	SetGridBuildingBlockLevelEx,
 
 	SetGridFlyingBlockLevel,
-	SetGridFlyingBlockLevelEx,
+	//SetGridFlyingBlockLevelEx,
 
 	FindGridFlyingIsland,
 
@@ -63,6 +63,8 @@ enum class Enum_GridShowMode : uint8
 	FlyingBlock,
 	TerrainType,
 };
+
+#define TROOP_PASS_BLOCK_LEVEL_MAX	3
 
 UCLASS()
 class M_LOAW_GAMEGRID_API AGameGridGenerator : public AActor
@@ -121,9 +123,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|InstMesh")
 	class UInstancedStaticMeshComponent* GridInstMesh;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|InstMesh")
-	class UInstancedStaticMeshComponent* MouseOverInstMesh;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Timer")
 	float DefaultTimerRate = 0.01f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Timer")
@@ -144,8 +143,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData SetGridAreaBlockLevelLoopData;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
-	FStructLoopData SetGridAreaBlockLevelExLoopData;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData SetGridAreaBlockLevelExLoopData;*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData BreakMABToChunkLoopData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
@@ -156,8 +155,8 @@ protected:
 	FStructLoopData SetGridBuildingBlockLevelExLoopData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData SetGridFlyingBlockLevelLoopData;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
-	FStructLoopData SetGridFlyingBlockLevelExLoopData;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData SetGridFlyingBlockLevelExLoopData;*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData FindGridFlyingIsLandLoopData;
 
@@ -186,17 +185,15 @@ protected:
 	FRotator GridTileInstMeshRot = FRotator(0.0, 30.0, 0.0);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
 	float GridInstMeshOffsetZ = 50.0;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
-	float MouseOverGridOffsetZ = 55.0;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float InstanceScaleMultiplier = 0.5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
 	float AreaBlockAltitudeUpperRatio = 0.3;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float AreaBlockSlopeRatio = 0.3;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "0"))
-	int32 AreaBlockExTimes = 0;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "0"))
+	int32 AreaBlockExTimes = 0;*/
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Building", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
 	float BuildingBlockAltitudeUpperRatio = 0.3;
@@ -209,8 +206,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Flying", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
 	float FlyingBlockAltitudeRatio = 0.5;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Flying", meta = (ClampMin = "0"))
-	int32 FlyingBlockExTimes = 0;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Flying", meta = (ClampMin = "0"))
+	int32 FlyingBlockExTimes = 0;*/
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|TerrainType")
 	FLinearColor TT_Mountain_Color = FLinearColor(0.55, 0.47, 0.32);
@@ -261,8 +258,8 @@ protected:
 	float ProgressWeight_AddTreeInstances = 0.01f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridAreaBlockLevel = 0.05f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridAreaBlockLevelEx = 0.00f;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_SetGridAreaBlockLevelEx = 0.00f;*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -271,8 +268,8 @@ protected:
 	float ProgressWeight_SetGridBuildingBlockLevelEx = 0.1f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridFlyingBlockLevel = 0.05f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridFlyingBlockLevelEx = 0.00f;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_SetGridFlyingBlockLevelEx = 0.00f;*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridFlyingIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -322,8 +319,6 @@ private:
 	void InitLoopData();
 	void InitExLoopDatas(int32 ExTimes, const FStructLoopData& Data, 
 		TArray<FStructLoopData>& Datas);
-	void InitAreaBlockLevelExLoopDatas();
-	void InitBulidingBlockLevelExLoopDatas();
 
 	bool GameGridPointsLoopFunction(TFunction<void()> InitFunc,
 		TFunction<void(int32 LoopIndex)> LoopFunc,
@@ -369,9 +364,9 @@ private:
 	bool SetTileAreaBlockLevelByNeighbor(int32 Index, int32 NeighborRangeIndex);
 
 	//Set Area block level extension
-	void SetGridAreaBlockLevelEx();
+	/*void SetGridAreaBlockLevelEx();
 	void InitSetGridAreaBlockLevelEx();
-	void SetTileAreaBlockLevelByNeighborsEx(int32 Index);
+	void SetTileAreaBlockLevelByNeighborsEx(int32 Index);*/
 
 	void CheckAreaConnection();
 	void InitCheckAreaConnection();
@@ -407,9 +402,9 @@ private:
 	void SetTileFlyingBlockLevelByNeighbors(int32 Index);
 	bool SetTileFlyingBlockLevelByNeighbor(int32 Index, int32 NeighborRangeIndex);
 
-	void SetGridFlyingBlockLevelEx();
+	/*void SetGridFlyingBlockLevelEx();
 	void InitSetGridFlyingBlockLevelEx();
-	void SetTileFlyingBlockLevelByNeighborsEx(int32 Index);
+	void SetTileFlyingBlockLevelByNeighborsEx(int32 Index);*/
 
 	void FindGridFlyingIsland();
 	void FindTileFlyingIsLand(int32 Index);
@@ -441,6 +436,7 @@ private:
 	FVector2D GetPointPosition2D(int32 Index);
 	FVector GetPointPosition(int32 Index);
 	FVector2D GetTileVertexPosition2D(int32 PointIndex, int32 VertexIndex);
+	FVector GetTileVertexPosition(int32 PointIndex, int32 VertexIndex);
 	int32 GetPointNeighborNum(int32 Index);
 	FIntPoint GetPointAxialCoord(int32 Index);
 
@@ -453,19 +449,10 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
+public:
 	FORCEINLINE int32 GetBuildingBlockExTimes()
 	{
 		return BuildingBlockExTimes;
-	}
-
-	FORCEINLINE int32 GetMouseOverShowRadius()
-	{
-		return MouseOverShowRadius;
-	}
-
-	FORCEINLINE void SetMouseOverShowRadius(int32 Value)
-	{
-		MouseOverShowRadius = Value;
 	}
 
 	FORCEINLINE FVector GetPointPositionByIndex(int32 Index)
@@ -473,10 +460,13 @@ public:
 		return GetPointPosition(Index);
 	}
 
-	FORCEINLINE bool IsAreaBlockOrIsland(int32 Index)
+	FORCEINLINE FVector GetTileVertexPositionByIndex(int32 PointIndex, int32 VertexIndex)
 	{
-		return GameGridPointsData[Index].IsLand || GameGridPointsData[Index].AreaBlockLevel == 0;
+		return GetTileVertexPosition(PointIndex, VertexIndex);
 	}
+
+public:
+	bool IsTroopCanReach(int32 Index, int32 MapSize);
 
 public:
 	bool GetPointDataByIndex(int32 Index, FStructGameGridPointData& Data);
@@ -495,10 +485,6 @@ public:
 	}
 	float GetMarkCost(int32 MarkNum, int32 TroopSizeIndex, int32 GridIndex);
 
-//public:
-//	void AddMouseOverGrid(Hex& MouseOverHex);
-//	void RemoveMouseOverGrid();
-
 public:
 	bool GetSpawnTroopHexPos(Hex& TroopHex, int32 TroopSize, FVector& Pos);
 	void GetSpawnTroopHexNormal(Hex& TroopHex, FVector& Normal);
@@ -506,27 +492,27 @@ private:
 	bool IsFitTroopSize(int32 Index, int32 TroopSize);
 
 public:
-	void AddTroopHexAreaBlocks(Hex& TroopHex, int32 TroopSize);
+	void AddTroopBlocks(int32 TroopIndex, int32 TroopSize);
 private:
-	void AddTroopHexAreaBlocksL0(int32 Index, int32 TroopSize);
+	void AddTroopBlocksL0(int32 Index, int32 TroopSize);
+	void AddOutSideTroopBlocks(int32 TroopIndex, int32 TroopSize);
+//private:
+//	void AddOutSideRingTroopBlocks(int32 Index, int32 TroopSize);
+//	void AddTroopBlockByNeighbors(int32 Index);
 
 public:
-	void AddTroopHexOutSideAreaBlocks(Hex& TroopHex, int32 TroopSize);
+	void RemoveTroopBlocks(int32 TroopIndex, int32 TroopSize);
 private:
-	void AddTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize);
-	void AddTroopHexOutSideAreaBlocksRs(int32 Index);
+	void SetTroopBlocksMaxValue(int32 Index, int32 TroopSize);
+	void ResetTroopSizeBlocks(int32 Index, int32 TroopSize);
 
-public:
-	void RemoveTroopHexAreaBlocks(int32 TroopIndex, int32 TroopSize);
-private:
-	void RemoveTroopHexFlag(int32 Index, int32 TroopSize);
-	void ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize);
+	void ResetTroopBlockByNeighbor(int32 Index);
+	bool ResetTroopBlockByRangeNeighbor(int32 Index, int32 NeighborRangeIndex);
 
-public:
-	void RemoveTroopHexOutSideAreaBlocks(int32 TroopIndex, int32 TroopSize);
-private:
-	void ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize);
-	void ResetTroopHexOutSideAreaBlocksRs(int32 Index);
+	void ResetOutSideAffectedTroopBlocks(int32 TroopIndex, int32 TroopSize);
+//private:
+//	void ResetOutSideRingAffectedTroopBlocks(int32 Index, int32 TroopSize);
+//	void ResetPointAffectedTroopBlocks(int32 Index);
 
 public:
 	UFUNCTION(BlueprintCallable)

@@ -38,6 +38,11 @@ bool ATerrainInput::IsMouseMoveBlock()
 	return Ret;
 }
 
+bool ATerrainInput::IsMouseClickTerrain()
+{
+	return IsMouseClick();
+}
+
 void ATerrainInput::BindDelegate()
 {
 	UpdateMousePosDelegate.BindUFunction(Cast<UObject>(this), TEXT("UpdateMousePosition"));

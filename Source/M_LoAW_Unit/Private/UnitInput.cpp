@@ -11,6 +11,8 @@
 #include "TroopMovingPath.h"
 #include "M_LoAW_GameGrid/Public/GameGridStructDefine.h"
 #include "TroopBase.h"
+#include "TroopMovingPathGroup.h"
+#include "UnitStructDefine.h"
 
 DEFINE_LOG_CATEGORY(UnitInput);
 
@@ -40,12 +42,16 @@ bool AUnitInput::EnablePlayer()
 bool AUnitInput::BindEnchancedInputAction()
 {
 	if (InputComponent) {
-		if (UnitSelectAction && UnitDeSelectAction) {
+		if (UnitSelectAction && UnitDeSelectAction && UnitConfirmAction && UnitShiftConfirmAction) {
 			UEnhancedInputComponent* EnhancedInputComp = Cast<UEnhancedInputComponent>(InputComponent);
 			EnhancedInputComp->BindAction(UnitSelectAction, ETriggerEvent::Completed, this,
 				&AUnitInput::OnUnitSelect);
 			EnhancedInputComp->BindAction(UnitDeSelectAction, ETriggerEvent::Completed, this,
 				&AUnitInput::OnUnitDeSelect);
+			EnhancedInputComp->BindAction(UnitConfirmAction, ETriggerEvent::Completed, this,
+				&AUnitInput::OnUnitConfirm);
+			EnhancedInputComp->BindAction(UnitShiftConfirmAction, ETriggerEvent::Completed, this,
+				&AUnitInput::OnUnitShiftConfirm);
 
 			UnitSelectAction->bConsumeInput = false;
 			UnitDeSelectAction->bConsumeInput = false;
@@ -67,9 +73,7 @@ void AUnitInput::OnUnitSelect(const FInputActionValue& Value)
 		{
 			if (!SelectActor)
 			{
-				FHitResult Result;
-				Controller->GetHitResultUnderCursor(COLLISION_UNITSELECT, false, Result);
-				AActor* Select = Result.GetActor();
+				AActor* Select = GetMouseHitUnitSelect();
 				if (Select)
 				{
 					if (Select->GetClass()->ImplementsInterface(UUnitSelectableInterface::StaticClass()))
@@ -77,27 +81,122 @@ void AUnitInput::OnUnitSelect(const FInputActionValue& Value)
 						IUnitSelectableInterface* ISelector = Cast<IUnitSelectableInterface>(Select);
 						ISelector->SelectUnit(true);
 						SelectActor = Select;
+
+						ATroopBase* Troop = Cast<ATroopBase>(Select);
+						if (Troop)
+						{
+							pGG->RemoveTroopBlocks(Troop->GetOGGIndex(), Troop->GetTroopAttributes()->MapSize);
+						}
+
+						MouseOverActor = nullptr;
 					}
 				}
 			}
 		}
 	}
-
 }
 
 void AUnitInput::OnUnitDeSelect(const FInputActionValue& Value)
 {
-	if (Controller)
+	if (SelectActor)
 	{
 		if (pTI && pTI->IsMouseMoveBlock())
 		{
-			if (SelectActor)
+			if (CurrentShiftConfirmTimes > 0)
 			{
-				if (SelectActor->GetClass()->ImplementsInterface(UUnitSelectableInterface::StaticClass()))
+				PathGroup->RemoveLastRelay();
+				MouseOverGridIndex = -1;
+				CheckMouseOver();
+				CurrentShiftConfirmTimes--;
+			}
+			else {
+				ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
+				if (Troop)
 				{
-					IUnitSelectableInterface* ISelector = Cast<IUnitSelectableInterface>(SelectActor);
-					ISelector->SelectUnit(false);
-					SelectActor = nullptr;
+					Troop->ResetPathRenders();
+					pGG->AddTroopBlocks(Troop->GetOGGIndex(), Troop->GetTroopAttributes()->MapSize);
+				}
+				DeSelectUnit();
+				PathGroup->ResetPaths();
+				MouseOverGridIndex = -1;
+				HasDrawSelectPath = false;
+				CurrentShiftConfirmTimes = 0;
+			}
+		}
+	}
+}
+
+void AUnitInput::DeSelectUnit()
+{
+	if (SelectActor)
+	{
+		if (SelectActor->GetClass()->ImplementsInterface(UUnitSelectableInterface::StaticClass()))
+		{
+			IUnitSelectableInterface* ISelector = Cast<IUnitSelectableInterface>(SelectActor);
+			ISelector->SelectUnit(false);
+			SelectActor = nullptr;
+		}
+	}
+}
+
+void AUnitInput::OnUnitConfirm(const FInputActionValue& Value)
+{
+	if (!Controller || Controller->IsInputKeyDown(EKeys::LeftShift))
+	{
+		return;
+	}
+
+	if (SelectActor && !PathGroup->IsCurrentPathEmpty())
+	{
+		/*AActor* Select = GetMouseHitUnitSelect();
+		if (SelectActor == Select)
+		{
+			return;
+		}*/
+		
+		if (pTI && pTI->IsMouseMoveBlock() && pTI->IsMouseClickTerrain())
+		{
+			ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
+			if (Troop)
+			{
+				Troop->ResetPathRenders();
+				Troop->AddPathGroup(PathGroup);
+				pGG->AddTroopBlocks(Troop->GetOGGIndex(), Troop->GetTroopAttributes()->MapSize);
+
+				DeSelectUnit();
+				PathGroup->ResetPaths();
+				MouseOverGridIndex = -1;
+				HasDrawSelectPath = false;
+				CurrentShiftConfirmTimes = 0;
+			}
+		}
+	}
+}
+
+void AUnitInput::OnUnitShiftConfirm(const FInputActionValue& Value)
+{
+	if (!Controller)
+	{
+		return;
+	}
+	
+	if (SelectActor && !PathGroup->IsCurrentPathEmpty())
+	{
+		
+		/*AActor* Select = GetMouseHitUnitSelect();
+		if (SelectActor == Select)
+		{
+			return;
+		}*/
+		
+		if (pTI && pTI->IsMouseMoveBlock() && pTI->IsMouseClickTerrain())
+		{
+			if (CurrentShiftConfirmTimes < ShiftConfirmTimesMax)
+			{
+				if (PathGroup->CurrrentToRelay())
+				{
+					CurrentShiftConfirmTimes++;
+					PathGroup->Draw();
 				}
 			}
 		}
@@ -109,7 +208,7 @@ bool AUnitInput::GetGameInstance()
 	UWorld* world = GetWorld();
 	if (world) {
 		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
-		if (pGI && pGI->IsGameGridLoaded) {
+		if (pGI) {
 			return true;
 		}
 	}
@@ -120,7 +219,7 @@ bool AUnitInput::GetGameInstance()
 bool AUnitInput::GetTerrainInput()
 {
 	TArray<AActor*> FoundActors;
-	FindActors(ATerrainInput::StaticClass(), FoundActors);
+	FindActorsByClass(ATerrainInput::StaticClass(), FoundActors);
 	if (FoundActors.Num() == 1) {
 		pTI = Cast<ATerrainInput>(FoundActors[0]);
 		return true;
@@ -132,7 +231,7 @@ bool AUnitInput::GetTerrainInput()
 bool AUnitInput::GetGameGridGenerator()
 {
 	TArray<AActor*> FoundActors;
-	FindActors(AGameGridGenerator::StaticClass(), FoundActors);
+	FindActorsByClass(AGameGridGenerator::StaticClass(), FoundActors);
 	if (FoundActors.Num() == 1) {
 		pGG = Cast<AGameGridGenerator>(FoundActors[0]);
 		return true;
@@ -159,56 +258,157 @@ void AUnitInput::CreateTroopPath()
 
 }
 
-void AUnitInput::CheckMouseOver()
+bool AUnitInput::CreatePathGroup()
 {
-	if (pGG->IsLoadingCompleted()) {
-		FVector MousePos = pTI->GetMousePosition();
-		FVector2D Pos2D(MousePos.X, MousePos.Y);
-		MouseOverGrid(Pos2D);
+	bool Ret = false;
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		PathGroup = Cast<ATroopMovingPathGroup>(World->SpawnActor(PathGroupClass));
+		if (PathGroup)
+		{
+			Ret = true;
+		}
 	}
-
+	return Ret;
 }
 
-void AUnitInput::MouseOverGrid(const FVector2D& MousePos)
+void AUnitInput::CheckMouseOver()
+{
+	if (pGG && pGG->IsLoadingCompleted()) {
+		FVector MousePos = pTI->GetMousePosition();
+		FVector2D Pos2D(MousePos.X, MousePos.Y);
+		DoMouseOver(Pos2D);
+	}
+}
+
+void AUnitInput::DoMouseOver(const FVector2D& MousePos)
+{
+	DoMouseOverSelect(MousePos);
+	DoMouseOverNotSelect();
+}
+
+void AUnitInput::DoMouseOverSelect(const FVector2D& MousePos)
+{
+	if (SelectActor)
+	{
+		DoMouseOverShowSelectPath();
+		DoMouseOverGrid(MousePos);
+	}
+}
+
+void AUnitInput::DoMouseOverShowSelectPath()
+{
+	ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
+	if (Troop && !HasDrawSelectPath)
+	{
+		Troop->DrawPath(true);
+		HasDrawSelectPath = true;
+	}
+}
+
+void AUnitInput::DoMouseOverGrid(const FVector2D& MousePos)
 {
 	Hex hex = Hex::PosToHex(MousePos, pGI->GameGridParam.TileSize);
 	int32 GoalIndex = pGG->GetHexIndex(hex);
+
 	if (MouseOverGridIndex != GoalIndex)
 	{
 		MouseOverGridIndex = GoalIndex;
-		if (pGG->IsAreaBlockOrIsland(GoalIndex))
+		PathGroup->GetCurrentTroopPath()->PathIndices.Empty();
+		
+		ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
+		if (Troop)
 		{
-			return;
-		}
-		/*FStructGameGridMark Mark;
-		if (pGG->DebugGetGridMarkAt(Mark))
-		{
-			int32 StartIndex = Mark.Index;
-			if (TroopPath)
+			if (pGG->IsTroopCanReach(GoalIndex, Troop->GetTroopAttributes()->MapSize))
 			{
-				TroopPath->DrawPath(GoalIndex, StartIndex, Mark.MinCosts[2].AllPointsCameFrom);
-			}
-		}*/
-		if (SelectActor)
-		{
-			ATroopBase* Troop = Cast<ATroopBase>(SelectActor);
-			if (Troop)
-			{
-				//UE_LOG(UnitInput, Warning, TEXT("ATroopBase!"));
-				TArray<int32> Path;
-				int32 TroopIndex = Troop->GetOGGIndex();
-				Troop->FindPath(Troop->GetOGGIndex(), GoalIndex, Path);
-				if (TroopPath && !Path.IsEmpty())
+				/*AActor* Target = GetMouseHitUnitSelect();
+				if (Target)
 				{
-					TroopPath->DrawPath(Path);
+					if (SelectActor == Target)
+					{
+						return;
+					}
+				}*/
+				
+				/*int32 StartIndex = PathGroup->GetLastGoalIndex();
+				if (StartIndex < 0)
+				{
+					StartIndex = Troop->GetOGGIndex();
+				}
+				if (StartIndex != GoalIndex)
+				{
+					int32 FindGoal;
+					if (Troop->FindValidGoalPath(GoalIndex, StartIndex, FindGoal)) {
+						GoalIndex = FindGoal;
+						Troop->FindPath(StartIndex, GoalIndex, PathGroup->GetCurrentTroopPath()->PathIndices);
+					}
+				}*/
+				int32 StartIndex = PathGroup->GetLastGoalIndex();
+				if (StartIndex < 0)
+				{
+					StartIndex = Troop->GetOGGIndex();
+				}
+				if (StartIndex != GoalIndex)
+				{
+					Troop->FindPath(StartIndex, GoalIndex, PathGroup->GetCurrentTroopPath()->PathIndices);
+					Troop->UpdateTroopSelectionMesh(hex, false);
+				}
+				else {
+					Troop->UpdateTroopSelectionMesh(hex, true);
 				}
 			}
+			else {
+				Troop->UpdateTroopSelectionMesh(hex, true);
+			}
+			PathGroup->DrawCurrentTroopPath();
 		}
-
 	}
 }
 
-void AUnitInput::FindActors(TSubclassOf<AActor> ActorClass, TArray<AActor*>& Actors)
+void AUnitInput::DoMouseOverNotSelect()
+{
+	if (!SelectActor)
+	{
+		AActor* Over = GetMouseHitUnitSelect();
+		if (Over)
+		{
+			ATroopBase* Troop = Cast<ATroopBase>(Over);
+			if (Troop && !MouseOverActor)
+			{
+				Troop->DrawPath();
+				MouseOverActor = Over;
+			}
+		}else {
+			if (MouseOverActor)
+			{
+				ATroopBase* Troop = Cast<ATroopBase>(MouseOverActor);
+				if (Troop)
+				{
+					Troop->ResetPathRenders();
+					MouseOverActor = nullptr;
+				}
+			}
+		}
+	}
+}
+
+AActor* AUnitInput::GetMouseHitUnitSelect()
+{
+	FHitResult Result;
+	bool Flag = Controller->GetHitResultUnderCursor(COLLISION_UNITSELECT, false, Result);
+	if (Flag)
+	{
+		AActor* Actor = Result.GetActor();
+		if (Actor)
+		{
+			return Actor;
+		}
+	}
+	return nullptr;
+}
+
+void AUnitInput::FindActorsByClass(TSubclassOf<AActor> ActorClass, TArray<AActor*>& Actors)
 {
 	UWorld* World = GetWorld();
 	if (World) {
@@ -222,7 +422,8 @@ void AUnitInput::BeginPlay()
 	Super::BeginPlay();
 	
 	if (!EnablePlayer() || !BindEnchancedInputAction() || 
-		!GetGameInstance() || !GetTerrainInput() || !GetGameGridGenerator()) {
+		!GetGameInstance() || !GetTerrainInput() || !GetGameGridGenerator() || 
+		!CreatePathGroup()) {
 		UE_LOG(UnitInput, Warning, TEXT("AUnitInput::BeginPlay() Error!"));
 	}
 

@@ -24,15 +24,21 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class USkeletalMeshComponent> TroopMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class USkeletalMeshComponent> TroopSelectionMesh;
 
-	/*UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<class UProceduralMeshComponent> SelectedIndicatorMesh;*/
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UMaterialInterface> TroopMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UMaterialInterface> TroopSelectionMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UMaterialParameterCollection> TroopMPC;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Selection", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UDecalComponent> SelectedIndicatorDecal;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Selection", meta = (AllowPrivateAccess = "true"))
-	int32 StencilValueForTroopOutLine = 1;
+	//UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Selection", meta = (AllowPrivateAccess = "true"))
+	//int32 StencilValueForTroopOutLine = 1;
 
 	TArray<FVector> SelectedIndicatorVertices;
 	TArray<FVector2D> SelectedIndicatorUVs;
@@ -55,7 +61,10 @@ private:
 
 	int32 OccGameGridIndex = -1;
 
-	TArray<int32> MovingPath = {};
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|MovingPath", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<class ATroopMovingPath> MovingPathClass;
+
+	TObjectPtr<class ATroopMovingPath> MovingPath;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Param")
@@ -81,17 +90,14 @@ private:
 	bool InitTroopAttributes();
 	void InitTroopSphere();
 	void InitTroopMesh();
+	void InitTroopMaterial();
 	void InitIndicatorDecal();
+
+	bool CreateMovingPath();
+	bool CheckMaterials();
 
 	float CalGridCenterDist();
 	float CalGridSideLength();
-
-	/*void CreateIndicatorPlane();
-	void CreateIndicatorVerticesAndUVs();
-	void CreateIndicatorTriangles();
-	void CreateIndicatorNormals();
-	void CreateIndicatorMesh();
-	void SetIndicatorMaterial();*/
 
 	bool GetTroopTypesAsFName(const ETroopTypes Type, FName& Name);
 
@@ -123,7 +129,20 @@ public:
 
 public:
 	void FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path);
+	bool FindValidGoalPath(int32 StartIndex, int32 GoalIndex, int32& FindGoal);
+
+	void AddPathGroup(class ATroopMovingPathGroup* pGroup);
+	void DrawPath(bool IsGray = false);
+	void ResetPathRenders();
 
 private:
 	float GetMoveCostForTT(Enum_TerrainType TT, bool IsBlock);
+
+public:
+	void SetTroopMaterial();
+	void SetTroopSelectionMaterial();
+
+public:
+	void UpdateTroopSelectionMesh(class Hex& TroopHex, bool IsBlock);
+
 };

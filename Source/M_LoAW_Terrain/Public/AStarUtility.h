@@ -279,6 +279,57 @@ public:
 		}
 	}
 
+	//A* Search for early exit
+	template <class T>
+	FORCEINLINE static bool AStarSearchEEFunction(TStructAStarData<T>& AStarData,
+		TFunction<bool(const T& Current)> EEFunc,
+		TFunction<bool(const T& Current, T& Next, int32& Index)> NextFunc,
+		TFunction<float(const T& Current, const T& Next)> Cost,
+		TFunction<float(const T& Goal, const T& Next)> Heuristic
+	)
+	{
+		while (!AStarData.Frontier.IsEmpty()) {
+			T Current;
+			Current = AStarData.Frontier.Pop();
+			if (EEFunc(Current)) {
+				AStarData.Goal = Current;
+				return true;
+			}
+
+			if (AStarData.Goal == Current) {
+				return false;
+			}
+
+			T Next;
+			int32 Index = 0;
+			float NewCost = 0.f;
+			float Priority = 0.f;
+			while (NextFunc(Current, Next, Index)) {
+				NewCost = AStarData.CostSoFar[Current] + Cost(Current, Next);
+				bool flag = false;
+				if (!AStarData.CostSoFar.Contains(Next)) {
+					AStarData.CostSoFar.Add(Next, NewCost);
+					flag = true;
+				}
+				if (NewCost < AStarData.CostSoFar[Next]) {
+					AStarData.CostSoFar[Next] = NewCost;
+					flag = true;
+				}
+				if (flag) {
+					Priority = NewCost + Heuristic(AStarData.Goal, Next);
+					AStarData.Frontier.Push(Next, Priority);
+					if (!AStarData.CameFrom.Contains(Next)) {
+						AStarData.CameFrom.Add(Next, Current);
+					}
+					else {
+						AStarData.CameFrom[Next] = Current;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
 	template <class T>
 	FORCEINLINE static void ReconstructPath(const T& Goal, const T& Start, 
 		const TMap<T, T>& CameFrom, 

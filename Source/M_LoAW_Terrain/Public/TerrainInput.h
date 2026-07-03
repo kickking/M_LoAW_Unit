@@ -61,6 +61,7 @@ public:
 	}
 
 	M_LOAW_TERRAIN_API bool IsMouseMoveBlock();
+	M_LOAW_TERRAIN_API bool IsMouseClickTerrain();
 
 private:
 	void BindDelegate();

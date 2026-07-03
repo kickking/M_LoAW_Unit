@@ -16,12 +16,12 @@ void ALoAWPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
-	if (CameraInputMappingContext && TerrainInputMappingContext && GameGridInputMappingContext && UnitInputMappingContext) {
+	if (CameraInputMappingContext && TerrainInputMappingContext && 
+		UnitInputMappingContext && TestStuffMappingContext) {
 		UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
 		if (Subsystem) {
 			Subsystem->AddMappingContext(CameraInputMappingContext, 0);
 			Subsystem->AddMappingContext(TerrainInputMappingContext, 0);
-			Subsystem->AddMappingContext(GameGridInputMappingContext, 0);
 			Subsystem->AddMappingContext(UnitInputMappingContext, 0);
 			Subsystem->AddMappingContext(TestStuffMappingContext, 0);
 		}

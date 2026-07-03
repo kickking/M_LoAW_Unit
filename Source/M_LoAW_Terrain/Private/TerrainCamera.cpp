@@ -455,7 +455,7 @@ void ATerrainCamera::BeginPlay()
 	Super::BeginPlay();
 
 	if (InitGameInstance()) {
-		if (!pGI->IsGameGridLoaded) {
+		if (!pGI->IsGridDataLoaded) {
 			return;
 		}
 	}

@@ -28,11 +28,6 @@ AGameGridGenerator::AGameGridGenerator() : pGI(nullptr), pTG(nullptr)
 	GridInstMesh->SetMobility(EComponentMobility::Static);
 	GridInstMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	MouseOverInstMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("MouseOverInstMesh"));
-	MouseOverInstMesh->SetupAttachment(RootComponent);
-	MouseOverInstMesh->SetMobility(EComponentMobility::Static);
-	MouseOverInstMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
 	BindDelegate();
 }
 
@@ -198,8 +193,8 @@ void AGameGridGenerator::InitLoopData()
 	FlowControlUtility::InitLoopData(AddTreeInstancesLoopData);
 
 	FlowControlUtility::InitLoopData(SetGridAreaBlockLevelLoopData);
-	FlowControlUtility::InitLoopData(SetGridAreaBlockLevelExLoopData);
-	InitExLoopDatas(AreaBlockExTimes, SetGridAreaBlockLevelExLoopData, AreaBlockLevelExLoopDatas);
+	/*FlowControlUtility::InitLoopData(SetGridAreaBlockLevelExLoopData);
+	InitExLoopDatas(AreaBlockExTimes, SetGridAreaBlockLevelExLoopData, AreaBlockLevelExLoopDatas);*/
 
 	FlowControlUtility::InitLoopData(BreakMABToChunkLoopData);
 
@@ -210,8 +205,8 @@ void AGameGridGenerator::InitLoopData()
 	InitExLoopDatas(BuildingBlockExTimes, SetGridBuildingBlockLevelExLoopData, BuildingBlockLevelExLoopDatas);
 
 	FlowControlUtility::InitLoopData(SetGridFlyingBlockLevelLoopData);
-	FlowControlUtility::InitLoopData(SetGridFlyingBlockLevelExLoopData);
-	InitExLoopDatas(FlyingBlockExTimes, SetGridFlyingBlockLevelExLoopData, FlyingBlockLevelExLoopDatas);
+	/*FlowControlUtility::InitLoopData(SetGridFlyingBlockLevelExLoopData);
+	InitExLoopDatas(FlyingBlockExTimes, SetGridFlyingBlockLevelExLoopData, FlyingBlockLevelExLoopDatas);*/
 
 	FlowControlUtility::InitLoopData(FindGridFlyingIsLandLoopData);
 
@@ -227,24 +222,6 @@ void AGameGridGenerator::InitExLoopDatas(int32 ExTimes, const FStructLoopData& D
 	{
 		FStructLoopData LoopData(Data);
 		Datas.Add(LoopData);
-	}
-}
-
-void AGameGridGenerator::InitAreaBlockLevelExLoopDatas()
-{
-	for (int32 i = 0; i < AreaBlockExTimes; i++)
-	{
-		FStructLoopData LoopData(SetGridAreaBlockLevelExLoopData);
-		AreaBlockLevelExLoopDatas.Add(LoopData);
-	}
-}
-
-void AGameGridGenerator::InitBulidingBlockLevelExLoopDatas()
-{
-	for (int32 i = 0; i < BuildingBlockExTimes; i++)
-	{
-		FStructLoopData LoopData(SetGridBuildingBlockLevelExLoopData);
-		BuildingBlockLevelExLoopDatas.Add(LoopData);
 	}
 }
 
@@ -384,7 +361,7 @@ void AGameGridGenerator::SetTileCenterPosZ(int32 Index)
 	FVector2D Pos2D = GetPointPosition2D(Index);
 	if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, Loc)) {
 		FStructGameGridPointData& Data = GameGridPointsData[Index];
-		Data.PositionZ = Loc.Z;
+		Data.PositionZ = Loc.Z;		//Actaul Z value
 		Data.InTerrainRange = true;
 	}
 }
@@ -412,7 +389,7 @@ void AGameGridGenerator::SetTileVerticesPosZ(int32 Index)
 		}
 	}
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	Data.AvgPositionZ = Sum / (float)HEX_SIDE_NUM;
+	Data.AvgPositionZ = Sum / (float)HEX_SIDE_NUM;	//Z value which the lower limit is water base
 }
 
 void AGameGridGenerator::CalGridNormal()
@@ -637,8 +614,14 @@ void AGameGridGenerator::SetGridAreaBlockLevel()
 
 void AGameGridGenerator::InitSetGridAreaBlockLevel()
 {
-	AreaBlockLevelMax = pGI->GameGridParam.NeighborRange + 1;
+	AreaBlockLevelMax = TROOP_PASS_BLOCK_LEVEL_MAX;
+	MaxAreaBlockTileIndices.Empty();
 }
+
+//void AGameGridGenerator::InitSetGridAreaBlockLevel()
+//{
+//	AreaBlockLevelMax = pGI->GameGridParam.NeighborRange + 1;
+//}
 
 bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio)
 {
@@ -646,8 +629,7 @@ bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, floa
 	if (!CheckData.InTerrainRange
 		|| CheckData.PositionZ > UpperRatio * pTG->GetTileAltitudeMultiplier()
 		|| CheckData.PositionZ < LowerRatio * pTG->GetTileAltitudeMultiplier()
-		|| CheckData.AngleToUp > (PI * SlopeRatio / 2.0) 
-		|| CheckData.HasTroop) {
+		|| CheckData.AngleToUp > (PI * SlopeRatio / 2.0)) {
 		return true;
 	}
 	return false;
@@ -666,22 +648,52 @@ bool AGameGridGenerator::SetTileAreaBlock(int32 Index, int32 CheckIndex, int32 B
 
 void AGameGridGenerator::SetTileAreaBlockLevelByNeighbors(int32 Index)
 {
+	if (GetPointNeighborNum(Index) < AreaBlockLevelMax - 1) {
+		return;
+	}
+
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	Data.TroopBlockLevel = AreaBlockLevelMax;
+
 	if (SetTileAreaBlock(Index, Index, 0)) {
 		return;
 	}
 
-	for (int32 i = 0; i < GetPointNeighborNum(Index); i++)
+	for (int32 i = 0; i < AreaBlockLevelMax - 1; i++)
 	{
 		if (SetTileAreaBlockLevelByNeighbor(Index, i)) {
 			return;
 		}
 	}
 	Data.AreaBlockLevel = AreaBlockLevelMax;
-	if (Data.AreaBlockLevel == (pGI->GameGridParam.NeighborRange * (AreaBlockExTimes + 1) + 1)) {
-		MaxAreaBlockTileIndices.Add(Index);
-	}
+	MaxAreaBlockTileIndices.Add(Index);
 }
+
+//void AGameGridGenerator::SetTileAreaBlockLevelByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	Data.TroopBlockLevel = AreaBlockLevelMax;
+//
+//	if (SetTileAreaBlock(Index, Index, 0)) {
+//		return;
+//	}
+//
+//	for (int32 i = 0; i < GetPointNeighborNum(Index); i++)
+//	{
+//		if (SetTileAreaBlockLevelByNeighbor(Index, i)) {
+//			return;
+//		}
+//	}
+//	Data.AreaBlockLevel = AreaBlockLevelMax;
+//
+//	
+//	if (Data.AreaBlockLevel == (pGI->GameGridParam.NeighborRange + 1)) {
+//		MaxAreaBlockTileIndices.Add(Index);
+//	}
+//	/*if (Data.AreaBlockLevel == (pGI->GameGridParam.NeighborRange * (AreaBlockExTimes + 1) + 1)) {
+//		MaxAreaBlockTileIndices.Add(Index);
+//	}*/
+//}
 
 bool AGameGridGenerator::SetTileAreaBlockLevelByNeighbor(int32 Index, int32 NeighborRangeIndex)
 {
@@ -705,68 +717,68 @@ bool AGameGridGenerator::SetTileAreaBlockLevelByNeighbor(int32 Index, int32 Neig
 	return false;
 }
 
-void AGameGridGenerator::SetGridAreaBlockLevelEx()
-{
-	if (AreaBlockExTimes == 0) {
-		ProgressPassed += ProgressWeight_SetGridAreaBlockLevelEx;
-		FTimerHandle TimerHandle;
-		WorkflowState = Enum_GameGridGeneratorState::CheckAreaConnection;
-		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
-		UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension done!"));
-		return;
-	}
+//void AGameGridGenerator::SetGridAreaBlockLevelEx()
+//{
+//	if (AreaBlockExTimes == 0) {
+//		ProgressPassed += ProgressWeight_SetGridAreaBlockLevelEx;
+//		FTimerHandle TimerHandle;
+//		WorkflowState = Enum_GameGridGeneratorState::CheckAreaConnection;
+//		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+//		UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension done!"));
+//		return;
+//	}
+//
+//	int32 i = SetGridAreaBlockLevelExLoopData.IndexSaved[0];
+//	Enum_GameGridGeneratorState state = Enum_GameGridGeneratorState::SetGridAreaBlockLevelEx;
+//	for (; i < AreaBlockExTimes;)
+//	{
+//		SetGridAreaBlockLevelExLoopData.IndexSaved[0] = i;
+//		if (i == (AreaBlockExTimes - 1)) {
+//			state = Enum_GameGridGeneratorState::CheckAreaConnection;
+//		}
+//		if (GameGridPointsLoopFunction([this]() { InitSetGridAreaBlockLevelEx(); },
+//			[this](int32 i) { SetTileAreaBlockLevelByNeighborsEx(i); },
+//			AreaBlockLevelExLoopDatas[i], state)) {
+//			Progress = ProgressPassed + (float)(i + 1) / (float)AreaBlockExTimes * ProgressWeight_SetGridAreaBlockLevelEx;
+//			UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension %d done!"), i + 1);
+//			i++;
+//			SetGridAreaBlockLevelExLoopData.IndexSaved[0] = i;
+//			if (i == (AreaBlockExTimes - 1)) {
+//				ProgressPassed += ProgressWeight_SetGridAreaBlockLevelEx;
+//				break;
+//			}
+//		}
+//		return;
+//	}
+//	UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension done!"));
+//}
 
-	int32 i = SetGridAreaBlockLevelExLoopData.IndexSaved[0];
-	Enum_GameGridGeneratorState state = Enum_GameGridGeneratorState::SetGridAreaBlockLevelEx;
-	for (; i < AreaBlockExTimes;)
-	{
-		SetGridAreaBlockLevelExLoopData.IndexSaved[0] = i;
-		if (i == (AreaBlockExTimes - 1)) {
-			state = Enum_GameGridGeneratorState::CheckAreaConnection;
-		}
-		if (GameGridPointsLoopFunction([this]() { InitSetGridAreaBlockLevelEx(); },
-			[this](int32 i) { SetTileAreaBlockLevelByNeighborsEx(i); },
-			AreaBlockLevelExLoopDatas[i], state)) {
-			Progress = ProgressPassed + (float)(i + 1) / (float)AreaBlockExTimes * ProgressWeight_SetGridAreaBlockLevelEx;
-			UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension %d done!"), i + 1);
-			i++;
-			SetGridAreaBlockLevelExLoopData.IndexSaved[0] = i;
-			if (i == (AreaBlockExTimes - 1)) {
-				ProgressPassed += ProgressWeight_SetGridAreaBlockLevelEx;
-				break;
-			}
-		}
-		return;
-	}
-	UE_LOG(GameGridGenerator, Log, TEXT("Set grid area block level extension done!"));
-}
+//void AGameGridGenerator::InitSetGridAreaBlockLevelEx()
+//{
+//	AreaBlockLevelMax += pGI->GameGridParam.NeighborRange;
+//}
 
-void AGameGridGenerator::InitSetGridAreaBlockLevelEx()
-{
-	AreaBlockLevelMax += pGI->GameGridParam.NeighborRange;
-}
-
-void AGameGridGenerator::SetTileAreaBlockLevelByNeighborsEx(int32 Index)
-{
-	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	if (Data.AreaBlockLevel == (AreaBlockLevelMax - pGI->GameGridParam.NeighborRange))
-	{
-		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[GetPointNeighborNum(Index) - 1];
-		int32 BlockLvMin = AreaBlockLevelMax;
-		int32 CurrentBlockLv = Data.AreaBlockLevel;
-		for (int32 i = 0; i < OutSideNeighbors.Count; i++)
-		{
-			CurrentBlockLv = pGI->GameGridParam.NeighborRange + GameGridPointsData[GameGridPointsIndices[OutSideNeighbors.Points[i]]].AreaBlockLevel;
-			if (CurrentBlockLv < BlockLvMin) {
-				BlockLvMin = CurrentBlockLv;
-			}
-		}
-		Data.AreaBlockLevel = BlockLvMin;
-		if (Data.AreaBlockLevel == (pGI->GameGridParam.NeighborRange * (AreaBlockExTimes + 1) + 1)) {
-			MaxAreaBlockTileIndices.Add(Index);
-		}
-	}
-}
+//void AGameGridGenerator::SetTileAreaBlockLevelByNeighborsEx(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.AreaBlockLevel == (AreaBlockLevelMax - pGI->GameGridParam.NeighborRange))
+//	{
+//		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[GetPointNeighborNum(Index) - 1];
+//		int32 BlockLvMin = AreaBlockLevelMax;
+//		int32 CurrentBlockLv = Data.AreaBlockLevel;
+//		for (int32 i = 0; i < OutSideNeighbors.Count; i++)
+//		{
+//			CurrentBlockLv = pGI->GameGridParam.NeighborRange + GameGridPointsData[GameGridPointsIndices[OutSideNeighbors.Points[i]]].AreaBlockLevel;
+//			if (CurrentBlockLv < BlockLvMin) {
+//				BlockLvMin = CurrentBlockLv;
+//			}
+//		}
+//		Data.AreaBlockLevel = BlockLvMin;
+//		if (Data.AreaBlockLevel == (pGI->GameGridParam.NeighborRange * (AreaBlockExTimes + 1) + 1)) {
+//			MaxAreaBlockTileIndices.Add(Index);
+//		}
+//	}
+//}
 
 void AGameGridGenerator::CheckAreaConnection()
 {
@@ -851,19 +863,13 @@ void AGameGridGenerator::CheckChunksAreaConnection()
 
 		return;
 	}
-	
+
 	MaxAreaBlockTileChunks.Sort([](const TSet<int32>& A, const TSet<int32>& B) {
 		return A.Num() > B.Num();
 		});
 
-	TSet<int32> objChunk = MaxAreaBlockTileChunks[0];
-
 	for (int32 i = 1; i < MaxAreaBlockTileChunks.Num(); i++) {
-		if (!FindTwoChunksAreaConnection(i, 0)) {
-			CheckAreaConnectionNotPass(i);
-			continue;
-		}
-		objChunk.Append(MaxAreaBlockTileChunks[i]);
+		CheckAreaConnectionNotPass(i);
 	}
 	WorkflowState = Enum_GameGridGeneratorState::FindGridIsland;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
@@ -875,38 +881,76 @@ void AGameGridGenerator::CheckChunksAreaConnection()
 	TmpExecTimeStart = FDateTime::UtcNow();
 }
 
-bool AGameGridGenerator::FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex)
-{
-	int32 StartIndex = MaxAreaBlockTileChunks[StartChunkIndex].Array()[0];
-	TSet<int32>& ObjChunk = MaxAreaBlockTileChunks[ObjChunkIndex];
+//void AGameGridGenerator::CheckChunksAreaConnection()
+//{
+//	FTimerHandle TimerHandle;
+//	if (MaxAreaBlockTileChunks.IsEmpty()) {
+//		UE_LOG(GameGridGenerator, Warning, TEXT("MaxAreaBlockTileChunks is empty!"));
+//		WorkflowState = Enum_GameGridGeneratorState::Error;
+//		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+//
+//		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+//		UE_LOG(GameGridGenerator, Log, TEXT("CheckChunksAreaConnection ExecTimeMs=%f"), ExecTimeMs);
+//		TmpExecTimeStart = FDateTime::UtcNow();
+//
+//		return;
+//	}
+//	
+//	MaxAreaBlockTileChunks.Sort([](const TSet<int32>& A, const TSet<int32>& B) {
+//		return A.Num() > B.Num();
+//		});
+//
+//	TSet<int32> objChunk = MaxAreaBlockTileChunks[0];
+//
+//	for (int32 i = 1; i < MaxAreaBlockTileChunks.Num(); i++) {
+//		if (!FindTwoChunksAreaConnection(i, 0)) {
+//			CheckAreaConnectionNotPass(i);
+//			continue;
+//		}
+//		objChunk.Append(MaxAreaBlockTileChunks[i]);
+//	}
+//	WorkflowState = Enum_GameGridGeneratorState::FindGridIsland;
+//	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+//	UE_LOG(GameGridGenerator, Log, TEXT("Check Chunks Area Connection done!"));
+//	UE_LOG(GameGridGenerator, Log, TEXT("Check Area Connection done!"));
+//
+//	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+//	UE_LOG(GameGridGenerator, Log, TEXT("CheckChunksAreaConnection ExecTimeMs=%f"), ExecTimeMs);
+//	TmpExecTimeStart = FDateTime::UtcNow();
+//}
 
-	TStructBFSData<int32> BFSData;
-	BFSData.Frontier.Enqueue(StartIndex);
-	BFSData.Reached.Add(StartIndex);
-	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [ObjChunk](const int32& Current, bool& Res) {
-		if (ObjChunk.Contains(Current)) {
-			Res = true;
-			return true;
-		}
-		return false;
-	};
+//bool AGameGridGenerator::FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex)
+//{
+//	int32 StartIndex = MaxAreaBlockTileChunks[StartChunkIndex].Array()[0];
+//	TSet<int32>& ObjChunk = MaxAreaBlockTileChunks[ObjChunkIndex];
+//
+//	TStructBFSData<int32> BFSData;
+//	BFSData.Frontier.Enqueue(StartIndex);
+//	BFSData.Reached.Add(StartIndex);
+//	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [ObjChunk](const int32& Current, bool& Res) {
+//		if (ObjChunk.Contains(Current)) {
+//			Res = true;
+//			return true;
+//		}
+//		return false;
+//	};
+//
+//	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
+//		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3Pass(Current, Next, Index, Reached); });
+//
+//	return Result;
+//}
 
-	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
-		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3Pass(Current, Next, Index, Reached); });
-
-	return Result;
-}
-
-bool AGameGridGenerator::NextPoint3Pass(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached)
-{
-	bool flag = NextPoint(Current, Next, Index);
-	if (flag && GameGridPointsData[Next].AreaBlockLevel < 3) {
-		if (!Reached.Contains(Next)) {
-			Reached.Add(Next);
-		}
-	}
-	return flag;
-}
+//bool AGameGridGenerator::NextPoint3Pass(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached)
+//{
+//	bool flag = NextPoint(Current, Next, Index);
+//	if (flag && GameGridPointsData[Next].AreaBlockLevel < 3) {
+//		if (!Reached.Contains(Next)) {
+//			Reached.Add(Next);
+//		}
+//	}
+//	return flag;
+//}
 
 void AGameGridGenerator::CheckAreaConnectionNotPass(int32 ChunkIndex)
 {
@@ -941,9 +985,6 @@ void AGameGridGenerator::FindTileIsLand(int32 Index)
 			Data.IsLand = true;
 		}
 	}
-	else if (Data.AreaBlockLevel >= 3) {
-		Data.IsLand = !Find_ABLM_By_ABL3(Index);
-	}
 	else if (Data.AreaBlockLevel >= 1) {
 		for (int32 i = Data.AreaBlockLevel; i > 0; i--) {
 			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
@@ -953,8 +994,8 @@ void AGameGridGenerator::FindTileIsLand(int32 Index)
 					continue;
 				}
 				int32 NIndex = GameGridPointsIndices[key];
-				if (GameGridPointsData[NIndex].AreaBlockLevel == 3) {
-					if (Find_ABLM_By_ABL3(NIndex)) {
+				if (GameGridPointsData[NIndex].AreaBlockLevel == AreaBlockLevelMax) {
+					if (GameGridPointsData[NIndex].AreaConnection) {
 						Data.IsLand = false;
 						if (i < Data.AreaBlockLevel) {
 							Data.AreaBlockLevel = i;
@@ -971,29 +1012,67 @@ void AGameGridGenerator::FindTileIsLand(int32 Index)
 	}
 }
 
-/*Find AreaBlockLevelMax tile by AreaBlockLevel=3 tile*/
-bool AGameGridGenerator::Find_ABLM_By_ABL3(int32 Index)
-{
-	TStructBFSData<int32> BFSData;
-	BFSData.Frontier.Enqueue(Index);
-	BFSData.Reached.Add(Index);
-	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [&](const int32& Current, bool& Res) {
-		if (GameGridPointsData[Current].AreaBlockLevel == AreaBlockLevelMax) {
-			if (GameGridPointsData[Current].AreaConnection) {
-				Res = true;
-			}
-			else {
-				Res = false;
-			}
-			return true;
-		}
-		return false;
-	};
+//void AGameGridGenerator::FindTileIsLand(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.AreaBlockLevel == AreaBlockLevelMax) {
+//		if (!Data.AreaConnection) {
+//			Data.IsLand = true;
+//		}
+//	}
+//	else if (Data.AreaBlockLevel >= 3) {
+//		Data.IsLand = !Find_ABLM_By_ABL3(Index);
+//	}
+//	else if (Data.AreaBlockLevel >= 1) {
+//		for (int32 i = Data.AreaBlockLevel; i > 0; i--) {
+//			FStructGridDataNeighbors Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
+//			for (int32 j = 0; j < Neighbors.Points.Num(); j++) {
+//				FIntPoint key = Neighbors.Points[j];
+//				if (!GameGridPointsIndices.Contains(key)) {
+//					continue;
+//				}
+//				int32 NIndex = GameGridPointsIndices[key];
+//				if (GameGridPointsData[NIndex].AreaBlockLevel == 3) {
+//					if (Find_ABLM_By_ABL3(NIndex)) {
+//						Data.IsLand = false;
+//						if (i < Data.AreaBlockLevel) {
+//							Data.AreaBlockLevel = i;
+//						}
+//						return;
+//					}
+//				}
+//			}
+//		}
+//		Data.IsLand = true;
+//	}
+//	else {
+//		Data.IsLand = true;
+//	}
+//}
 
-	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
-		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3Pass(Current, Next, Index, Reached); });
-	return Result;
-}
+/*Find AreaBlockLevelMax tile by AreaBlockLevel=3 tile*/
+//bool AGameGridGenerator::Find_ABLM_By_ABL3(int32 Index)
+//{
+//	TStructBFSData<int32> BFSData;
+//	BFSData.Frontier.Enqueue(Index);
+//	BFSData.Reached.Add(Index);
+//	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [&](const int32& Current, bool& Res) {
+//		if (GameGridPointsData[Current].AreaBlockLevel == AreaBlockLevelMax) {
+//			if (GameGridPointsData[Current].AreaConnection) {
+//				Res = true;
+//			}
+//			else {
+//				Res = false;
+//			}
+//			return true;
+//		}
+//		return false;
+//	};
+//
+//	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
+//		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3Pass(Current, Next, Index, Reached); });
+//	return Result;
+//}
 
 void AGameGridGenerator::SetGridBuildingBlockLevel()
 {
@@ -1149,8 +1228,13 @@ void AGameGridGenerator::SetGridFlyingBlockLevel()
 
 void AGameGridGenerator::InitSetGridFlyingBlockLevel()
 {
-	FlyingBlockLevelMax = pGI->GameGridParam.NeighborRange + 1;
+	FlyingBlockLevelMax = TROOP_PASS_BLOCK_LEVEL_MAX;
 }
+
+//void AGameGridGenerator::InitSetGridFlyingBlockLevel()
+//{
+//	FlyingBlockLevelMax = pGI->GameGridParam.NeighborRange + 1;
+//}
 
 bool AGameGridGenerator::SetTileFlyingBlock(int32 Index, int32 CheckIndex, int32 BlockLevel)
 {
@@ -1166,12 +1250,16 @@ bool AGameGridGenerator::SetTileFlyingBlock(int32 Index, int32 CheckIndex, int32
 
 void AGameGridGenerator::SetTileFlyingBlockLevelByNeighbors(int32 Index)
 {
+	if (GetPointNeighborNum(Index) < FlyingBlockLevelMax - 1) {
+		return;
+	}
+	
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
 	if (SetTileFlyingBlock(Index, Index, 0)) {
 		return;
 	}
 
-	for (int32 i = 0; i < GetPointNeighborNum(Index); i++)
+	for (int32 i = 0; i < FlyingBlockLevelMax - 1; i++)
 	{
 		if (SetTileFlyingBlockLevelByNeighbor(Index, i)) {
 			return;
@@ -1179,6 +1267,22 @@ void AGameGridGenerator::SetTileFlyingBlockLevelByNeighbors(int32 Index)
 	}
 	Data.FlyingBlockLevel = FlyingBlockLevelMax;
 }
+
+//void AGameGridGenerator::SetTileFlyingBlockLevelByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (SetTileFlyingBlock(Index, Index, 0)) {
+//		return;
+//	}
+//
+//	for (int32 i = 0; i < GetPointNeighborNum(Index); i++)
+//	{
+//		if (SetTileFlyingBlockLevelByNeighbor(Index, i)) {
+//			return;
+//		}
+//	}
+//	Data.FlyingBlockLevel = FlyingBlockLevelMax;
+//}
 
 bool AGameGridGenerator::SetTileFlyingBlockLevelByNeighbor(int32 Index, int32 NeighborRangeIndex)
 {
@@ -1202,72 +1306,71 @@ bool AGameGridGenerator::SetTileFlyingBlockLevelByNeighbor(int32 Index, int32 Ne
 	return false;
 }
 
-void AGameGridGenerator::SetGridFlyingBlockLevelEx()
-{
-	if (FlyingBlockExTimes == 0) {
-		ProgressPassed += ProgressWeight_SetGridFlyingBlockLevelEx;
-		FTimerHandle TimerHandle;
-		WorkflowState = Enum_GameGridGeneratorState::FindGridFlyingIsland;
-		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
-		UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension done!"));
-		return;
-	}
-	int32 i = SetGridFlyingBlockLevelExLoopData.IndexSaved[0];
-	Enum_GameGridGeneratorState state = Enum_GameGridGeneratorState::SetGridFlyingBlockLevelEx;
-	for (; i < FlyingBlockExTimes;)
-	{
-		SetGridFlyingBlockLevelExLoopData.IndexSaved[0] = i;
-		if (i == (FlyingBlockExTimes - 1)) {
-			state = Enum_GameGridGeneratorState::FindGridFlyingIsland;
-		}
-		if (GameGridPointsLoopFunction([this]() { InitSetGridFlyingBlockLevelEx(); },
-			[this](int32 i) { SetTileFlyingBlockLevelByNeighborsEx(i); },
-			FlyingBlockLevelExLoopDatas[i], state)) {
-			Progress = ProgressPassed + (float)(i + 1) / (float)FlyingBlockExTimes * ProgressWeight_SetGridFlyingBlockLevelEx;
-			UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension %d done!"), i + 1);
-			i++;
-			SetGridFlyingBlockLevelExLoopData.IndexSaved[0] = i;
-			if (i == (FlyingBlockExTimes - 1)) {
-				ProgressPassed += ProgressWeight_SetGridFlyingBlockLevelEx;
-				break;
-			}
-			
-		}
-		return;
-	}
-	UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension done!"));
-}
+//void AGameGridGenerator::SetGridFlyingBlockLevelEx()
+//{
+//	if (FlyingBlockExTimes == 0) {
+//		ProgressPassed += ProgressWeight_SetGridFlyingBlockLevelEx;
+//		FTimerHandle TimerHandle;
+//		WorkflowState = Enum_GameGridGeneratorState::FindGridFlyingIsland;
+//		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+//		UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension done!"));
+//		return;
+//	}
+//	int32 i = SetGridFlyingBlockLevelExLoopData.IndexSaved[0];
+//	Enum_GameGridGeneratorState state = Enum_GameGridGeneratorState::SetGridFlyingBlockLevelEx;
+//	for (; i < FlyingBlockExTimes;)
+//	{
+//		SetGridFlyingBlockLevelExLoopData.IndexSaved[0] = i;
+//		if (i == (FlyingBlockExTimes - 1)) {
+//			state = Enum_GameGridGeneratorState::FindGridFlyingIsland;
+//		}
+//		if (GameGridPointsLoopFunction([this]() { InitSetGridFlyingBlockLevelEx(); },
+//			[this](int32 i) { SetTileFlyingBlockLevelByNeighborsEx(i); },
+//			FlyingBlockLevelExLoopDatas[i], state)) {
+//			Progress = ProgressPassed + (float)(i + 1) / (float)FlyingBlockExTimes * ProgressWeight_SetGridFlyingBlockLevelEx;
+//			UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension %d done!"), i + 1);
+//			i++;
+//			SetGridFlyingBlockLevelExLoopData.IndexSaved[0] = i;
+//			if (i == (FlyingBlockExTimes - 1)) {
+//				ProgressPassed += ProgressWeight_SetGridFlyingBlockLevelEx;
+//				break;
+//			}
+//			
+//		}
+//		return;
+//	}
+//	UE_LOG(GameGridGenerator, Log, TEXT("Set grid flying block level extension done!"));
+//}
 
-void AGameGridGenerator::InitSetGridFlyingBlockLevelEx()
-{
-	FlyingBlockLevelMax += pGI->GameGridParam.NeighborRange;
-}
+//void AGameGridGenerator::InitSetGridFlyingBlockLevelEx()
+//{
+//	FlyingBlockLevelMax += pGI->GameGridParam.NeighborRange;
+//}
 
-void AGameGridGenerator::SetTileFlyingBlockLevelByNeighborsEx(int32 Index)
-{
-	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	if (Data.FlyingBlockLevel == (FlyingBlockLevelMax - pGI->GameGridParam.NeighborRange))
-	{
-		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[GetPointNeighborNum(Index) - 1];
-		int32 BlockLvMin = FlyingBlockLevelMax;
-		int32 CurrentBlockLv = Data.FlyingBlockLevel;
-		for (int32 i = 0; i < OutSideNeighbors.Count; i++)
-		{
-			CurrentBlockLv = pGI->GameGridParam.NeighborRange + GameGridPointsData[GameGridPointsIndices[OutSideNeighbors.Points[i]]].FlyingBlockLevel;
-			if (CurrentBlockLv < BlockLvMin) {
-				BlockLvMin = CurrentBlockLv;
-			}
-		}
-		Data.FlyingBlockLevel = BlockLvMin;
-	}
-}
+//void AGameGridGenerator::SetTileFlyingBlockLevelByNeighborsEx(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.FlyingBlockLevel == (FlyingBlockLevelMax - pGI->GameGridParam.NeighborRange))
+//	{
+//		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[GetPointNeighborNum(Index) - 1];
+//		int32 BlockLvMin = FlyingBlockLevelMax;
+//		int32 CurrentBlockLv = Data.FlyingBlockLevel;
+//		for (int32 i = 0; i < OutSideNeighbors.Count; i++)
+//		{
+//			CurrentBlockLv = pGI->GameGridParam.NeighborRange + GameGridPointsData[GameGridPointsIndices[OutSideNeighbors.Points[i]]].FlyingBlockLevel;
+//			if (CurrentBlockLv < BlockLvMin) {
+//				BlockLvMin = CurrentBlockLv;
+//			}
+//		}
+//		Data.FlyingBlockLevel = BlockLvMin;
+//	}
+//}
 
 void AGameGridGenerator::FindGridFlyingIsland()
 {
 	if (GameGridPointsLoopFunction(nullptr,
 		[this](int32 i) { FindTileFlyingIsLand(i); },
 		FindGridFlyingIsLandLoopData, 
-		//Enum_GameGridGeneratorState::AddGridInstances,
 		Enum_GameGridGeneratorState::SetGridMarksAndCosts,
 		true, ProgressWeight_FindGridFlyingIsland)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("FindGridFlyingIsland done!"));
@@ -1286,9 +1389,6 @@ void AGameGridGenerator::FindTileFlyingIsLand(int32 Index)
 			Data.FlyingIsLand = true;
 		}
 	}
-	else if (Data.FlyingBlockLevel >= 3) {
-		Data.FlyingIsLand = !Find_FBLM_By_FBL3(Index);
-	}
 	else if (Data.FlyingBlockLevel >= 1) {
 		for (int32 i = Data.FlyingBlockLevel; i > 0; i--) {
 			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
@@ -1298,8 +1398,8 @@ void AGameGridGenerator::FindTileFlyingIsLand(int32 Index)
 					continue;
 				}
 				int32 NIndex = GameGridPointsIndices[key];
-				if (GameGridPointsData[NIndex].FlyingBlockLevel == 3) {
-					if (Find_FBLM_By_FBL3(NIndex)) {
+				if (GameGridPointsData[NIndex].FlyingBlockLevel == FlyingBlockLevelMax) {
+					if (GameGridPointsData[NIndex].FlyingConnection) {
 						Data.FlyingIsLand = false;
 						if (i < Data.FlyingBlockLevel) {
 							Data.FlyingBlockLevel = i;
@@ -1316,40 +1416,78 @@ void AGameGridGenerator::FindTileFlyingIsLand(int32 Index)
 	}
 }
 
+//void AGameGridGenerator::FindTileFlyingIsLand(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.FlyingBlockLevel == FlyingBlockLevelMax) {
+//		if (!Data.FlyingConnection) {
+//			Data.FlyingIsLand = true;
+//		}
+//	}
+//	else if (Data.FlyingBlockLevel >= 3) {
+//		Data.FlyingIsLand = !Find_FBLM_By_FBL3(Index);
+//	}
+//	else if (Data.FlyingBlockLevel >= 1) {
+//		for (int32 i = Data.FlyingBlockLevel; i > 0; i--) {
+//			FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[2 - i];
+//			for (int32 j = 0; j < Neighbors.Points.Num(); j++) {
+//				FIntPoint key = Neighbors.Points[j];
+//				if (!GameGridPointsIndices.Contains(key)) {
+//					continue;
+//				}
+//				int32 NIndex = GameGridPointsIndices[key];
+//				if (GameGridPointsData[NIndex].FlyingBlockLevel == 3) {
+//					if (Find_FBLM_By_FBL3(NIndex)) {
+//						Data.FlyingIsLand = false;
+//						if (i < Data.FlyingBlockLevel) {
+//							Data.FlyingBlockLevel = i;
+//						}
+//						return;
+//					}
+//				}
+//			}
+//		}
+//		Data.FlyingIsLand = true;
+//	}
+//	else {
+//		Data.FlyingIsLand = true;
+//	}
+//}
+
 /*Find FlyingBlockLevelMax tile by FlyingBlockLevel=3 tile*/
-bool AGameGridGenerator::Find_FBLM_By_FBL3(int32 Index)
-{
-	TStructBFSData<int32> BFSData;
-	BFSData.Frontier.Enqueue(Index);
-	BFSData.Reached.Add(Index);
-	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [&](const int32& Current, bool& Res) {
-		if (GameGridPointsData[Current].FlyingBlockLevel == FlyingBlockLevelMax) {
-			if (GameGridPointsData[Current].FlyingConnection) {
-				Res = true;
-			}
-			else {
-				Res = false;
-			}
-			return true;
-		}
-		return false;
-		};
+//bool AGameGridGenerator::Find_FBLM_By_FBL3(int32 Index)
+//{
+//	TStructBFSData<int32> BFSData;
+//	BFSData.Frontier.Enqueue(Index);
+//	BFSData.Reached.Add(Index);
+//	TFunction<bool(const int32& Current, bool& Res)> EEFunc = [&](const int32& Current, bool& Res) {
+//		if (GameGridPointsData[Current].FlyingBlockLevel == FlyingBlockLevelMax) {
+//			if (GameGridPointsData[Current].FlyingConnection) {
+//				Res = true;
+//			}
+//			else {
+//				Res = false;
+//			}
+//			return true;
+//		}
+//		return false;
+//		};
+//
+//	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
+//		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3PassFlying(Current, Next, Index, Reached); });
+//	return Result;
+//}
 
-	bool Result = AStarUtility::BFSEEFunction<int32>(BFSData, EEFunc,
-		[this](const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached) { return NextPoint3PassFlying(Current, Next, Index, Reached); });
-	return Result;
-}
-
-bool AGameGridGenerator::NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached)
-{
-	bool flag = NextPoint(Current, Next, Index);
-	if (flag && GameGridPointsData[Next].FlyingBlockLevel < 3) {
-		if (!Reached.Contains(Next)) {
-			Reached.Add(Next);
-		}
-	}
-	return flag;
-}
+//bool AGameGridGenerator::NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached)
+//{
+//	bool flag = NextPoint(Current, Next, Index);
+//	if (flag && GameGridPointsData[Next].FlyingBlockLevel < 3) {
+//		if (!Reached.Contains(Next)) {
+//			Reached.Add(Next);
+//		}
+//	}
+//	return flag;
+//}
 
 void AGameGridGenerator::SetGridMarksAndCosts()
 {
@@ -1383,12 +1521,23 @@ void AGameGridGenerator::InitFindingMarkSeeds(TArray<int32>& Seeds)
 {
 	for (int32 i = 0; i < GameGridPointsData.Num(); i++)
 	{
-		if (GameGridPointsData[i].AreaBlockLevel >= 3 && !GameGridPointsData[i].IsLand)
+		if (GameGridPointsData[i].AreaBlockLevel == AreaBlockLevelMax && !GameGridPointsData[i].IsLand)
 		{
 			Seeds.Add(i);
 		}
 	}
 }
+
+//void AGameGridGenerator::InitFindingMarkSeeds(TArray<int32>& Seeds)
+//{
+//	for (int32 i = 0; i < GameGridPointsData.Num(); i++)
+//	{
+//		if (GameGridPointsData[i].AreaBlockLevel >= 3 && !GameGridPointsData[i].IsLand)
+//		{
+//			Seeds.Add(i);
+//		}
+//	}
+//}
 
 void AGameGridGenerator::FindingMarkSeeds(TArray<int32>& Seeds)
 {
@@ -1643,9 +1792,13 @@ void AGameGridGenerator::AddTileInstanceData(int32 TileIndex, int32 InstanceInde
 void AGameGridGenerator::AddTileInstanceDataBlock(int32 TileIndex, int32 InstanceIndex)
 {
 	float H = 0.0;
+	int32 BlockLv = 0;
+	FStructGameGridPointData& Data = GameGridPointsData[TileIndex];
+
 	if (GridShowMode == Enum_GridShowMode::AreaBlock) {
 		if (!GameGridPointsData[TileIndex].IsLand) {
-			H = 120.0f / float(AreaBlockLevelMax) * float(GameGridPointsData[TileIndex].AreaBlockLevel);
+			BlockLv = FMath::Min<int32>(Data.AreaBlockLevel, Data.TroopBlockLevel);
+			H = 120.0f / float(AreaBlockLevelMax) * float(BlockLv);
 		}
 		else {
 			H = 240.0;
@@ -1653,7 +1806,7 @@ void AGameGridGenerator::AddTileInstanceDataBlock(int32 TileIndex, int32 Instanc
 	}
 	else if (GridShowMode == Enum_GridShowMode::BuildingBlock) {
 		if (!GameGridPointsData[TileIndex].IsLand) {
-			H = 120.0f / float(BuildingBlockLevelMax) * float(GameGridPointsData[TileIndex].BuildingBlockLevel);
+			H = 120.0f / float(BuildingBlockLevelMax) * float(Data.BuildingBlockLevel);
 		}
 		else {
 			H = 240.0;
@@ -1661,7 +1814,7 @@ void AGameGridGenerator::AddTileInstanceDataBlock(int32 TileIndex, int32 Instanc
 	}
 	else if (GridShowMode == Enum_GridShowMode::FlyingBlock) {
 		if (!GameGridPointsData[TileIndex].FlyingIsLand) {
-			H = 120.0f / float(FlyingBlockLevelMax) * float(GameGridPointsData[TileIndex].FlyingBlockLevel);
+			H = 120.0f / float(FlyingBlockLevelMax) * float(Data.FlyingBlockLevel);
 		}
 		else {
 			H = 240.0;
@@ -1747,6 +1900,13 @@ FVector2D AGameGridGenerator::GetTileVertexPosition2D(int32 PointIndex, int32 Ve
 	return FVector2D();
 }
 
+FVector AGameGridGenerator::GetTileVertexPosition(int32 PointIndex, int32 VertexIndex)
+{
+	FVector2D Pos2D = GetTileVertexPosition2D(PointIndex, VertexIndex);
+	float Z = GameGridPointsData[PointIndex].VerticesPositionZ[VertexIndex];
+	return FVector(Pos2D.X, Pos2D.Y, Z);
+}
+
 int32 AGameGridGenerator::GetPointNeighborNum(int32 Index)
 {
 	return pGI->GameGridPoints[GameGridPointsData[Index].GridDataIndex].Neighbors.Num();
@@ -1796,6 +1956,18 @@ void AGameGridGenerator::Tick(float DeltaTime)
 
 }
 
+bool AGameGridGenerator::IsTroopCanReach(int32 Index, int32 MapSize)
+{
+	bool Ret = false;
+	
+	if (!GameGridPointsData[Index].IsLand && GameGridPointsData[Index].AreaBlockLevel >= MapSize && 
+		GameGridPointsData[Index].TroopBlockLevel >= MapSize)
+	{
+		Ret = true;
+	}
+	return Ret;
+}
+
 bool AGameGridGenerator::GetPointDataByIndex(int32 Index, FStructGameGridPointData& Data)
 {
 	bool Flag = false;
@@ -1838,40 +2010,12 @@ float AGameGridGenerator::GetMarkCost(int32 MarkNum, int32 TroopSizeIndex, int32
 	return Cost;
 }
 
-//void AGameGridGenerator::AddMouseOverGrid(Hex& MouseOverHex)
-//{
-//	int32 Index = GameGridPointsIndices[MouseOverHex.ToIntPoint()];
-//
-//	if (IsBlock(Index) || IsIsland(Index)) {
-//		return;
-//	}
-//
-//	int32 InstanceIndex = AddNormalRotISM(Index, MouseOverInstMesh, MouseOverGridOffsetZ);
-//	TArray<FIntPoint> NeighborTiles;
-//	FindNeighborTilesByRadius(NeighborTiles, Index, MouseOverShowRadius);
-//	for (int32 i = 0; i < NeighborTiles.Num(); i++)
-//	{
-//		AddNormalRotISM(GameGridPointsIndices[NeighborTiles[i]], MouseOverInstMesh, MouseOverGridOffsetZ);
-//	}
-//}
-
-//void AGameGridGenerator::RemoveMouseOverGrid()
-//{
-//	if (MouseOverInstMesh) {
-//		MouseOverInstMesh->ClearInstances();
-//	}
-//}
-
 bool AGameGridGenerator::GetSpawnTroopHexPos(Hex& TroopHex, int32 TroopSize, FVector& Pos)
 {
 	int32 Index = GameGridPointsIndices[TroopHex.ToIntPoint()];
-	if (IsFitTroopSize(Index, TroopSize))
-	{
-		FVector HexPos = GetPointPosition(Index);
-		Pos.Set(HexPos.X, HexPos.Y, HexPos.Z);
-		return true;
-	}
-	return false;
+	FVector HexPos = GetPointPosition(Index);
+	Pos.Set(HexPos.X, HexPos.Y, HexPos.Z);
+	return IsFitTroopSize(Index, TroopSize);
 }
 
 void AGameGridGenerator::GetSpawnTroopHexNormal(Hex& TroopHex, FVector& Normal)
@@ -1883,20 +2027,20 @@ void AGameGridGenerator::GetSpawnTroopHexNormal(Hex& TroopHex, FVector& Normal)
 
 bool AGameGridGenerator::IsFitTroopSize(int32 Index, int32 TroopSize)
 {
-	return GameGridPointsData[Index].AreaBlockLevel >= TroopSize;
+	int32 BlockLv = FMath::Min<int32>(GameGridPointsData[Index].AreaBlockLevel, GameGridPointsData[Index].TroopBlockLevel);
+	return BlockLv >= TroopSize;
 }
 
-void AGameGridGenerator::AddTroopHexAreaBlocks(Hex& TroopHex, int32 TroopSize)
+void AGameGridGenerator::AddTroopBlocks(int32 TroopIndex, int32 TroopSize)
 {
-	int32 Index = GameGridPointsIndices[TroopHex.ToIntPoint()];
-	AddTroopHexAreaBlocksL0(Index, TroopSize);
+	AddTroopBlocksL0(TroopIndex, TroopSize);
+	AddOutSideTroopBlocks(TroopIndex, TroopSize);
 }
 
-void AGameGridGenerator::AddTroopHexAreaBlocksL0(int32 Index, int32 TroopSize)
+void AGameGridGenerator::AddTroopBlocksL0(int32 Index, int32 TroopSize)
 {
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	Data.AreaBlockLevel = 0;
-	Data.HasTroop = true;
+	Data.TroopBlockLevel = 0;
 	AddTileInstanceDataBlock(Index, Data.InstanceIndex);
 
 	if (TroopSize > 0)
@@ -1913,77 +2057,105 @@ void AGameGridGenerator::AddTroopHexAreaBlocksL0(int32 Index, int32 TroopSize)
 				}
 				TileIndex = GameGridPointsIndices[key];
 				FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
-				NeighborData.AreaBlockLevel = 0;
-				NeighborData.HasTroop = true;
+				NeighborData.TroopBlockLevel = 0;
 				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
 			}
 		}
 	}
 }
 
-void AGameGridGenerator::AddTroopHexOutSideAreaBlocks(Hex& TroopHex, int32 TroopSize)
+void AGameGridGenerator::AddOutSideTroopBlocks(int32 TroopIndex, int32 TroopSize)
 {
-	int32 Index = GameGridPointsIndices[TroopHex.ToIntPoint()];
-	AddTroopHexOutSideAreaBlocksByNeighbors(Index, TroopSize);
-}
-
-void AGameGridGenerator::AddTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize)
-{
-	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	if (TroopSize > 1)
+	FStructGameGridPointData& Data = GameGridPointsData[TroopIndex];
+	if (pGI->GameGridPoints[Data.GridDataIndex].Neighbors.Num() < TroopSize + 1)
 	{
-		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
-		int32 TileIndex;
-		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
-		{
-			FIntPoint key = OutSideNeighbors.Points[i];
-			if (!GameGridPointsIndices.Contains(key)) {
-				continue;
-			}
-			TileIndex = GameGridPointsIndices[key];
-			AddTroopHexOutSideAreaBlocksRs(TileIndex);
-		}
+		return;
 	}
-	else if (TroopSize == 1)
-	{
-		AddTroopHexOutSideAreaBlocksRs(Index);
-	}
-}
 
-void AGameGridGenerator::AddTroopHexOutSideAreaBlocksRs(int32 Index)
-{
-	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange - 1; i++)
+	for (int32 i = 0; i < 2; i++)
 	{
-		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 1 + i];
 		int32 TileIndex;
-		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
+		for (int32 j = 0; j < OutSideNeighbors.Points.Num(); j++)
 		{
-			FIntPoint key = Neighbors.Points[j];
+			FIntPoint key = OutSideNeighbors.Points[j];
 			if (!GameGridPointsIndices.Contains(key)) {
 				continue;
 			}
 			TileIndex = GameGridPointsIndices[key];
 			FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
-			if (NeighborData.AreaBlockLevel > i + 1) {
-				NeighborData.AreaBlockLevel = i + 1;
+			if (NeighborData.TroopBlockLevel > i + 1) {
+				NeighborData.TroopBlockLevel = i + 1;
 				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
 			}
 		}
 	}
 }
 
-void AGameGridGenerator::RemoveTroopHexAreaBlocks(int32 TroopIndex, int32 TroopSize)
+//void AGameGridGenerator::AddOutSideTroopBlocks(Hex& TroopHex, int32 TroopSize)
+//{
+//	int32 Index = GameGridPointsIndices[TroopHex.ToIntPoint()];
+//	AddOutSideRingTroopBlocks(Index, TroopSize);
+//}
+
+//void AGameGridGenerator::AddOutSideRingTroopBlocks(int32 Index, int32 TroopSize)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (TroopSize > 1)
+//	{
+//		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
+//		int32 TileIndex;
+//		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
+//		{
+//			FIntPoint key = OutSideNeighbors.Points[i];
+//			if (!GameGridPointsIndices.Contains(key)) {
+//				continue;
+//			}
+//			TileIndex = GameGridPointsIndices[key];
+//			AddTroopBlockByNeighbors(TileIndex);
+//		}
+//	}
+//	else if (TroopSize == 1)
+//	{
+//		AddTroopBlockByNeighbors(Index);
+//	}
+//}
+
+//void AGameGridGenerator::AddTroopBlockByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange; i++)
+//	{
+//		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+//		int32 TileIndex;
+//		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
+//		{
+//			FIntPoint key = Neighbors.Points[j];
+//			if (!GameGridPointsIndices.Contains(key)) {
+//				continue;
+//			}
+//			TileIndex = GameGridPointsIndices[key];
+//			FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
+//			if (NeighborData.TroopBlockLevel > i + 1) {
+//				NeighborData.TroopBlockLevel = i + 1;
+//				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
+//			}
+//		}
+//	}
+//}
+
+void AGameGridGenerator::RemoveTroopBlocks(int32 TroopIndex, int32 TroopSize)
 {
-	RemoveTroopHexFlag(TroopIndex, TroopSize);
-	ResetTroopHexAreaBlocks(TroopIndex, TroopSize);
+	SetTroopBlocksMaxValue(TroopIndex, TroopSize);
+	ResetTroopSizeBlocks(TroopIndex, TroopSize);
+	ResetOutSideAffectedTroopBlocks(TroopIndex, TroopSize);
 }
 
-void AGameGridGenerator::RemoveTroopHexFlag(int32 Index, int32 TroopSize)
+void AGameGridGenerator::SetTroopBlocksMaxValue(int32 Index, int32 TroopSize)
 {
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	Data.HasTroop = false;
-
+	Data.TroopBlockLevel = AreaBlockLevelMax;
+	
 	if (TroopSize > 0)
 	{
 		for (int32 i = 0; i < TroopSize - 1; i++)
@@ -1998,16 +2170,16 @@ void AGameGridGenerator::RemoveTroopHexFlag(int32 Index, int32 TroopSize)
 				}
 				TileIndex = GameGridPointsIndices[key];
 				FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
-				NeighborData.HasTroop = false;
+				NeighborData.TroopBlockLevel = AreaBlockLevelMax;
 			}
 		}
 	}
 }
 
-void AGameGridGenerator::ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize)
+void AGameGridGenerator::ResetTroopSizeBlocks(int32 Index, int32 TroopSize)
 {
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	SetTileAreaBlockLevelByNeighbors(Index);
+	ResetTroopBlockByNeighbor(Index);
 	AddTileInstanceDataBlock(Index, Data.InstanceIndex);
 
 	if (TroopSize > 0)
@@ -2024,61 +2196,167 @@ void AGameGridGenerator::ResetTroopHexAreaBlocks(int32 Index, int32 TroopSize)
 				}
 				TileIndex = GameGridPointsIndices[key];
 				FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
-				SetTileAreaBlockLevelByNeighbors(TileIndex);
+				ResetTroopBlockByNeighbor(TileIndex);
 				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
 			}
 		}
 	}
 }
 
-void AGameGridGenerator::RemoveTroopHexOutSideAreaBlocks(int32 TroopIndex, int32 TroopSize)
-{
-	ResetTroopHexOutSideAreaBlocksByNeighbors(TroopIndex, TroopSize);
-}
-
-void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksByNeighbors(int32 Index, int32 TroopSize)
+void AGameGridGenerator::ResetTroopBlockByNeighbor(int32 Index)
 {
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	if (TroopSize > 1)
+	if (Data.TroopBlockLevel > 0)
 	{
-		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
-		int32 TileIndex;
-		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
+		for (int32 i = 0; i < AreaBlockLevelMax - 1; i++)
 		{
-			FIntPoint key = OutSideNeighbors.Points[i];
-			if (!GameGridPointsIndices.Contains(key)) {
-				continue;
+			if (ResetTroopBlockByRangeNeighbor(Index, i))
+			{
+				return;
 			}
-			TileIndex = GameGridPointsIndices[key];
-			ResetTroopHexOutSideAreaBlocksRs(TileIndex);
+		}
+		Data.TroopBlockLevel = AreaBlockLevelMax;
+	}
+}
+
+//void AGameGridGenerator::ResetTroopBlockByNeighbor(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.TroopBlockLevel > 0)
+//	{
+//		for (int32 i = 0; i < pGI->GameGridParam.NeighborRange; i++)
+//		{
+//			if (ResetTroopBlockByRangeNeighbor(Index, i))
+//			{
+//				return;
+//			}
+//		}
+//		Data.TroopBlockLevel = AreaBlockLevelMax;
+//	}
+//}
+
+bool AGameGridGenerator::ResetTroopBlockByRangeNeighbor(int32 Index, int32 NeighborRangeIndex)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[NeighborRangeIndex];
+
+	int32 TileIndex;
+	for (int32 i = 0; i < Neighbors.Points.Num(); i++)
+	{
+		FIntPoint key = Neighbors.Points[i];
+		if (!GameGridPointsIndices.Contains(key)) {
+			continue;
+		}
+		TileIndex = GameGridPointsIndices[key];
+		FStructGameGridPointData& CheckData = GameGridPointsData[TileIndex];
+		if (CheckData.TroopBlockLevel == 0)
+		{
+			Data.TroopBlockLevel = Neighbors.Radius;
+			return true;
 		}
 	}
-	else if (TroopSize == 1)
-	{
-		ResetTroopHexOutSideAreaBlocksRs(Index);
-	}
+	return false;
 }
 
-void AGameGridGenerator::ResetTroopHexOutSideAreaBlocksRs(int32 Index)
+void AGameGridGenerator::ResetOutSideAffectedTroopBlocks(int32 TroopIndex, int32 TroopSize)
 {
-	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange - 1; i++)
+	FStructGameGridPointData& Data = GameGridPointsData[TroopIndex];
+	if (pGI->GameGridPoints[Data.GridDataIndex].Neighbors.Num() < TroopSize + 1)
 	{
-		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+		return;
+	}
+	for (int32 i = 0; i < 2; i++)
+	{
+		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 1 + i];
 		int32 TileIndex;
-		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
+		for (int32 j = 0; j < OutSideNeighbors.Points.Num(); j++)
 		{
-			FIntPoint key = Neighbors.Points[j];
+			FIntPoint key = OutSideNeighbors.Points[j];
 			if (!GameGridPointsIndices.Contains(key)) {
 				continue;
 			}
 			TileIndex = GameGridPointsIndices[key];
 			FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
-			SetTileAreaBlockLevelByNeighbors(TileIndex);
+			ResetTroopBlockByNeighbor(TileIndex);
 			AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
 		}
 	}
+	/*int32 Index = GameGridPointsIndices[TroopHex.ToIntPoint()];
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	if (pGI->GameGridPoints[Data.GridDataIndex].Neighbors.Num() < TroopSize + 1)
+	{
+		return;
+	}
+
+	for (int32 i = 0; i < 2; i++)
+	{
+		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 1 + i];
+		int32 TileIndex;
+		for (int32 j = 0; j < OutSideNeighbors.Points.Num(); j++)
+		{
+			FIntPoint key = OutSideNeighbors.Points[j];
+			if (!GameGridPointsIndices.Contains(key)) {
+				continue;
+			}
+			TileIndex = GameGridPointsIndices[key];
+			FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
+			if (NeighborData.TroopBlockLevel > i + 1) {
+				NeighborData.TroopBlockLevel = i + 1;
+				AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
+			}
+		}
+	}*/
 }
+
+//void AGameGridGenerator::ResetOutSideAffectedTroopBlocks(int32 TroopIndex, int32 TroopSize)
+//{
+//	ResetOutSideRingAffectedTroopBlocks(TroopIndex, TroopSize);
+//}
+
+//void AGameGridGenerator::ResetOutSideRingAffectedTroopBlocks(int32 Index, int32 TroopSize)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (TroopSize > 1)
+//	{
+//		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[TroopSize - 2];
+//		int32 TileIndex;
+//		for (int32 i = 0; i < OutSideNeighbors.Points.Num(); i++)
+//		{
+//			FIntPoint key = OutSideNeighbors.Points[i];
+//			if (!GameGridPointsIndices.Contains(key)) {
+//				continue;
+//			}
+//			TileIndex = GameGridPointsIndices[key];
+//			ResetPointAffectedTroopBlocks(TileIndex);
+//		}
+//	}
+//	else if (TroopSize == 1)
+//	{
+//		ResetPointAffectedTroopBlocks(Index);
+//	}
+//	
+//}
+
+//void AGameGridGenerator::ResetPointAffectedTroopBlocks(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	for (int32 i = 0; i < pGI->GameGridParam.NeighborRange; i++)
+//	{
+//		FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[i];
+//		int32 TileIndex;
+//		for (int32 j = 0; j < Neighbors.Points.Num(); j++)
+//		{
+//			FIntPoint key = Neighbors.Points[j];
+//			if (!GameGridPointsIndices.Contains(key)) {
+//				continue;
+//			}
+//			TileIndex = GameGridPointsIndices[key];
+//			FStructGameGridPointData& NeighborData = GameGridPointsData[TileIndex];
+//			ResetTroopBlockByNeighbor(TileIndex);
+//			AddTileInstanceDataBlock(TileIndex, NeighborData.InstanceIndex);
+//		}
+//	}
+//}
 
 void AGameGridGenerator::DebugGetGridMarkPoints(TArray<FVector>& Points)
 {

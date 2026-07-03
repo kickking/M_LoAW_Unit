@@ -4,13 +4,15 @@
 
 #include "CoreMinimal.h"
 
+
+class UProceduralMeshComponent;
 /**
  * 
  */
 class M_LOAW_UNIT_API PMCRender
 {
 private:
-	TObjectPtr<class UProceduralMeshComponent> MeshComp = nullptr;
+	TObjectPtr<UProceduralMeshComponent> MeshComp = nullptr;
 
 	TObjectPtr<UMaterialInstance> MaterialIns = nullptr;
 
@@ -23,6 +25,9 @@ private:
 	int32 StencilValue = -1;
 
 	bool IsCastShadow = false;
+	bool IsReceivesDecals = false;
+
+	FVector RelativeLoc = FVector(0.f);
 
 public:
 	PMCRender();
@@ -54,5 +59,15 @@ public:
 	FORCEINLINE void SetCastShadow(bool Flag)
 	{
 		IsCastShadow = Flag;
+	}
+
+	FORCEINLINE void SetRelativeLocation(FVector Loc)
+	{
+		RelativeLoc = Loc;
+	}
+
+	FORCEINLINE UProceduralMeshComponent* GetMesh()
+	{
+		return MeshComp;
 	}
 };

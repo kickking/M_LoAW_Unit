@@ -77,6 +77,7 @@ struct FStructGameGridPointData
 	UPROPERTY(BlueprintReadOnly)
 	Enum_TerrainType TerrainType = Enum_TerrainType::None;
 
+	//0.0 ~ 1.0, lower means near terrain type edge.
 	UPROPERTY(BlueprintReadOnly)
 	float TerrainTypeEdgeRatio = 1.0;
 
@@ -87,7 +88,7 @@ struct FStructGameGridPointData
 	int32 InstanceIndex = -1;
 
 	UPROPERTY(BlueprintReadOnly)
-	bool HasTroop = false;
+	int32 TroopBlockLevel = -1;
 };
 
 USTRUCT(BlueprintType)

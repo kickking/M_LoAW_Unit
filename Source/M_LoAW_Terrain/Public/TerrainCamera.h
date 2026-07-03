@@ -91,11 +91,11 @@ protected:
 	float KeyRotateSpeed = 0.2;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraVDistMin = 3000.f;
+	float CameraVDistMin = 10000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraVDistMax = 12000.f;
+	float CameraVDistMax = 25000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float VerticalZoomStep = 1000.f;
+	float VerticalZoomStep = 3000.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraLagSpeed = 10.0;
@@ -113,7 +113,7 @@ protected:
 	float AdjustPitchStartZ = 1000.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float InitArmLength = 10000.f;
+	float InitArmLength = 20000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float InitPitchDegree = -50.0;
 

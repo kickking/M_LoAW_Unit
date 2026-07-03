@@ -13,6 +13,9 @@
 #include "M_LoAW_Terrain/Public/AStarUtility.h"
 #include "M_LoAW_GridData/Public/GridDataStructDefine.h"
 #include "M_LoAW_Terrain/Public/TerrainGenerator.h"
+#include "TroopMovingPath.h"
+#include "TroopMovingPathGroup.h"
+#include "Kismet/KismetMaterialLibrary.h"
 
 DEFINE_LOG_CATEGORY(TroopBase);
 
@@ -24,7 +27,7 @@ ATroopBase::ATroopBase()
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	TroopSphere = CreateDefaultSubobject<USphereComponent>(TEXT("TroopSphere"));
-	this->SetRootComponent(TroopSphere);
+	TroopSphere->SetupAttachment(RootComponent);
 	TroopSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	TroopSphere->SetCollisionResponseToChannel(ECollisionChannel::COLLISION_UNITSELECT, ECR_Block);
 	TroopSphere->InitSphereRadius(100.0f);
@@ -32,14 +35,10 @@ ATroopBase::ATroopBase()
 	TroopMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("TroopMesh"));
 	TroopMesh->SetupAttachment(TroopSphere);
 	TroopMesh->SetReceivesDecals(false);
-	TroopMesh->bRenderCustomDepth = true;
 
-	/*SelectedIndicatorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SelectedIndicatorMesh"));
-	SelectedIndicatorMesh->SetupAttachment(TroopMesh);
-	SelectedIndicatorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SelectedIndicatorMesh->SetRelativeLocation(FVector(0.0, 0.0, 0.0));
-	SelectedIndicatorMesh->SetAbsolute(false, false, true);
-	SelectedIndicatorMesh->SetReceivesDecals(true);*/
+	TroopSelectionMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("TroopSelectionMesh"));
+	TroopSelectionMesh->SetupAttachment(RootComponent);
+	TroopSelectionMesh->SetMobility(EComponentMobility::Movable);
 
 	SelectedIndicatorDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("SelectedIndicatorDecal"));
 	SelectedIndicatorDecal->SetupAttachment(TroopSphere);
@@ -55,18 +54,33 @@ void ATroopBase::BeginPlay()
 
 void ATroopBase::Init()
 {
-	if (!GetGameInstance() || !GetGameGridGenerator() || !GetTerrainGenerator()) {
+	if (!GetGameInstance()) {
+		UE_LOG(TroopBase, Warning, TEXT("ATroopBase::Init() Error!"));
 		return;
 	}
 	
-	if (!InitTroopAttributes()) {
-		return;
-	}
+	if (pGI->IsGameLoaded)
+	{
+		if (!GetGameGridGenerator() || !GetTerrainGenerator()) {
+			UE_LOG(TroopBase, Warning, TEXT("ATroopBase::Init() Error!"));
+			return;
+		}
 
-	InitTroopSphere();
-	InitTroopMesh();
-	InitIndicatorDecal();
-	//CreateIndicatorPlane();
+		if (!InitTroopAttributes()) {
+			UE_LOG(TroopBase, Warning, TEXT("ATroopBase::Init() Error!"));
+			return;
+		}
+
+		if (!CreateMovingPath() || !CheckMaterials()) {
+			UE_LOG(TroopBase, Warning, TEXT("ATroopBase::Init() Error!"));
+			return;
+		}
+
+		InitTroopSphere();
+		InitTroopMesh();
+		InitTroopMaterial();
+		InitIndicatorDecal();
+	}
 }
 
 bool ATroopBase::GetGameInstance()
@@ -74,7 +88,7 @@ bool ATroopBase::GetGameInstance()
 	UWorld* world = GetWorld();
 	if (world) {
 		pGI = Cast<UGridDataGameInstance>(world->GetGameInstance());
-		if (pGI && pGI->IsGameGridLoaded) {
+		if (pGI) {
 			return true;
 		}
 	}
@@ -123,8 +137,6 @@ void ATroopBase::InitTroopSphere()
 {
 	float Radius = CalGridCenterDist();
 	TroopSphere->SetSphereRadius(Radius);
-
-	//TroopSphere->bHiddenInGame = false;
 }
 
 void ATroopBase::InitTroopMesh()
@@ -138,8 +150,15 @@ void ATroopBase::InitTroopMesh()
 	Scale *= TroopScale;
 
 	TroopMesh->SetRelativeScale3D(FVector(Scale));
-	TroopMesh->SetCustomDepthStencilValue(-1);
 
+	TroopSelectionMesh->SetRelativeScale3D(FVector(Scale));
+	TroopSelectionMesh->SetHiddenInGame(true);
+}
+
+void ATroopBase::InitTroopMaterial()
+{
+	SetTroopMaterial();
+	SetTroopSelectionMaterial();
 }
 
 void ATroopBase::InitIndicatorDecal()
@@ -150,7 +169,32 @@ void ATroopBase::InitIndicatorDecal()
 	SelectedIndicatorDecal->SetRelativeRotation(FRotator(90.0, 0.0, 0.0));
 	SelectedIndicatorDecal->SetHiddenInGame(!IsSelected);
 
-	SelectedIndicatorDecal->SetVisibleFlag(false);
+	SelectedIndicatorDecal->SetVisibleFlag(true);
+}
+
+bool ATroopBase::CreateMovingPath()
+{
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		MovingPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass));
+		if (MovingPath)
+		{
+			return true;
+		}
+
+	}
+	return false;
+}
+
+bool ATroopBase::CheckMaterials()
+{
+	bool Flag = false;
+	if (TroopMaterial && TroopSelectionMaterial && TroopMPC)
+	{
+		Flag = true;
+	}
+	return Flag;
 }
 
 float ATroopBase::CalGridCenterDist()
@@ -185,64 +229,6 @@ float ATroopBase::CalGridSideLength()
 	return Length;
 }
 
-//void ATroopBase::CreateIndicatorPlane()
-//{
-//	CreateIndicatorVerticesAndUVs();
-//	CreateIndicatorTriangles();
-//	CreateIndicatorNormals();
-//	CreateIndicatorMesh();
-//	SetIndicatorMaterial();
-//}
-
-//void ATroopBase::CreateIndicatorVerticesAndUVs()
-//{
-//	int32 Size = TroopAttributes->MapSize;
-//	int32 TileSize = pGI->GameGridParam.TileSize;
-//
-//	float SideLength = (FMath::Sqrt(3.0) / 2.0 + (float)(Size - 1) * FMath::Sqrt(3.0)) * TileSize;
-//
-//	SelectedIndicatorVertices.Add(FVector(SideLength, SideLength, 1.0));
-//	SelectedIndicatorVertices.Add(FVector(-SideLength, SideLength, 1.0));
-//	SelectedIndicatorVertices.Add(FVector(-SideLength, -SideLength, 1.0));
-//	SelectedIndicatorVertices.Add(FVector(SideLength, -SideLength, 1.0));
-//
-//	SelectedIndicatorUVs.Add(FVector2D(1.0, 1.0));
-//	SelectedIndicatorUVs.Add(FVector2D(0.0, 1.0));
-//	SelectedIndicatorUVs.Add(FVector2D(0.0, 0.0));
-//	SelectedIndicatorUVs.Add(FVector2D(1.0, 0.0));
-//
-//}
-//
-//void ATroopBase::CreateIndicatorTriangles()
-//{
-//	SelectedIndicatorTriangles.Add(0);
-//	SelectedIndicatorTriangles.Add(3);
-//	SelectedIndicatorTriangles.Add(1);
-//	SelectedIndicatorTriangles.Add(3);
-//	SelectedIndicatorTriangles.Add(2);
-//	SelectedIndicatorTriangles.Add(1);
-//}
-//
-//void ATroopBase::CreateIndicatorNormals()
-//{
-//	int32 i;
-//	for (i = 0; i <= 3; i++) {
-//		SelectedIndicatorNormals.Add(FVector(0, 0, 1.0));
-//	}
-//}
-//
-//void ATroopBase::CreateIndicatorMesh()
-//{
-//	SelectedIndicatorMesh->CreateMeshSection_LinearColor(0, SelectedIndicatorVertices, SelectedIndicatorTriangles,
-//		SelectedIndicatorNormals, SelectedIndicatorUVs, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
-//}
-//
-//void ATroopBase::SetIndicatorMaterial()
-//{
-//	SelectedIndicatorMesh->SetMaterial(0, SelectedIndicatorMaterialIns);
-//}
-
-
 bool ATroopBase::GetTroopTypesAsFName(const ETroopTypes Type, FName& Name)
 {
 	const UEnum* EnumPtr = StaticEnum<ETroopTypes>();
@@ -272,26 +258,17 @@ void ATroopBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent
 void ATroopBase::SelectUnit(const bool Select)
 {
 	IsSelected = Select;
-	if (IsSelected)
-	{
-		TroopMesh->SetCustomDepthStencilValue(StencilValueForTroopOutLine);
-	}
-	else
-	{
-		TroopMesh->SetCustomDepthStencilValue(-1);
-	}
 	SelectedIndicatorDecal->SetHiddenInGame(!IsSelected);
-
+	TroopSelectionMesh->SetHiddenInGame(!IsSelected);
 }
 
 void ATroopBase::FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path)
 {
-	
-	TStructAStarData<int32> FindPathCostData = {};
-	FindPathCostData.Frontier.Push(StartIndex, 0.0);
-	FindPathCostData.CameFrom.Add(StartIndex, -1);
-	FindPathCostData.CostSoFar.Add(StartIndex, 0.0);
-	FindPathCostData.Goal = GoalIndex;
+	TStructAStarData<int32> FindPathData = {};
+	FindPathData.Frontier.Push(StartIndex, 0.0);
+	FindPathData.CameFrom.Add(StartIndex, -1);
+	FindPathData.CostSoFar.Add(StartIndex, 0.0);
+	FindPathData.Goal = GoalIndex;
 
 	auto NextPoint = [&](const int32& Current, int32& Next, int32& Index) -> bool
 		{
@@ -310,7 +287,8 @@ void ATroopBase::FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path
 			FStructGameGridPointData PointData;
 			if (pGG && pGG->GetPointDataByIndex(Next, PointData))
 			{
-				if (PointData.IsLand || PointData.AreaBlockLevel < TroopAttributes->MapSize)
+				if (PointData.IsLand || PointData.AreaBlockLevel < TroopAttributes->MapSize || 
+					PointData.TroopBlockLevel < TroopAttributes->MapSize)
 				{
 					IsBlock = true;
 				}
@@ -325,7 +303,7 @@ void ATroopBase::FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path
 			if (pGG && pTG)
 			{
 				int32 Dist = pGG->GetPointsDistance(Goal, Next);
-				float DistCost = (float)Dist * pTG->GetTTBaseCostNormal();
+				float DistCost = (float)Dist * pTG->GetTTBaseCostFast();
 				H = DistCost;
 				int32 MarkNum = pGG->GetGridMarkNum();
 				float G2M, N2M, G2N;
@@ -343,8 +321,89 @@ void ATroopBase::FindPath(int32 StartIndex, int32 GoalIndex, TArray<int32>& Path
 			return H;
 		};
 
-	AStarUtility::AStarSearchFunction<int32>(FindPathCostData, NextPoint, GridCost, GridHeuristic);
-	AStarUtility::ReconstructPath<int32>(GoalIndex, StartIndex, FindPathCostData.CameFrom, Path);
+	AStarUtility::AStarSearchFunction<int32>(FindPathData, NextPoint, GridCost, GridHeuristic);
+	AStarUtility::ReconstructPath<int32>(GoalIndex, StartIndex, FindPathData.CameFrom, Path);
+}
+
+bool ATroopBase::FindValidGoalPath(int32 StartIndex, int32 GoalIndex, int32& FindGoal)
+{
+	TStructAStarData<int32> FindPathData = {};
+	FindPathData.Frontier.Push(StartIndex, 0.0);
+	FindPathData.CameFrom.Add(StartIndex, -1);
+	FindPathData.CostSoFar.Add(StartIndex, 0.0);
+	FindPathData.Goal = GoalIndex;
+
+	auto IsValidGoal = [&](const int32& Current) -> bool
+		{
+			FStructGameGridPointData PointData;
+			if (pGG && pGG->GetPointDataByIndex(Current, PointData))
+			{
+				if (!PointData.IsLand && PointData.AreaBlockLevel >= TroopAttributes->MapSize &&
+					PointData.TroopBlockLevel >= TroopAttributes->MapSize)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+	
+	auto NextPoint = [&](const int32& Current, int32& Next, int32& Index) -> bool
+		{
+			bool Flag = false;
+			if (pGG)
+			{
+				Flag = pGG->NextPoint(Current, Next, Index);
+			}
+			return Flag;
+		};
+
+	auto GridCost = [&](const int32& Current, const int32& Next) -> float
+		{
+			float Cost = 0.f;
+			return Cost;
+		};
+
+	auto GridHeuristic = [&](const int32& Goal, const int32& Next) -> float
+		{
+			float H = 0.f;
+			if (pGG && pTG)
+			{
+				int32 Dist = pGG->GetPointsDistance(Goal, Next);
+				float DistCost = (float)Dist * pTG->GetTTBaseCostFast();
+				H = DistCost;
+			}
+			return H;
+		};
+	if (AStarUtility::AStarSearchEEFunction<int32>(FindPathData, IsValidGoal, NextPoint, GridCost, GridHeuristic))
+	{
+		FindGoal = FindPathData.Goal;
+		return true;
+	}
+	return false;
+}
+
+void ATroopBase::AddPathGroup(ATroopMovingPathGroup* pGroup)
+{
+	if (pGroup)
+	{
+		pGroup->CombinePathsTo(MovingPath);
+	}
+}
+
+void ATroopBase::DrawPath(bool IsGray)
+{
+	if (MovingPath)
+	{
+		MovingPath->DelayDraw(IsGray);
+	}
+}
+
+void ATroopBase::ResetPathRenders()
+{
+	if (MovingPath)
+	{
+		MovingPath->DelayResetRenders();
+	}
 }
 
 float ATroopBase::GetMoveCostForTT(Enum_TerrainType TT, bool IsBlock)
@@ -365,5 +424,35 @@ float ATroopBase::GetMoveCostForTT(Enum_TerrainType TT, bool IsBlock)
 	}
 	
 	return FMath::Max<float>(CostB, CostT);
+}
+
+void ATroopBase::SetTroopMaterial()
+{
+	if (TroopMaterial)
+	{
+		TroopMesh->SetMaterial(0, TroopMaterial);
+	}
+}
+
+void ATroopBase::SetTroopSelectionMaterial()
+{
+	if (TroopSelectionMaterial)
+	{
+		TroopSelectionMesh->SetMaterial(0, TroopSelectionMaterial);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, TroopMPC, TEXT("IsBlock"), 0.f);
+	}
+}
+
+void ATroopBase::UpdateTroopSelectionMesh(Hex& TroopHex, bool IsBlock)
+{
+	FVector TroopPos;
+	pGG->GetSpawnTroopHexPos(TroopHex, TroopAttributes->MapSize, TroopPos);
+	if (TroopPos.Z < 0) {
+		TroopPos.Z = 0;
+	}
+	TroopSelectionMesh->SetWorldLocation(TroopPos);
+
+	float CustomValue = IsBlock ? 1.f : 0.f;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, TroopMPC, TEXT("IsBlock"), CustomValue);
 }
 

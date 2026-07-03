@@ -71,6 +71,7 @@ enum class Enum_TerrainType : uint8
 	Gobi,
 	Tundra,
 	Snow,
+	Street,
 
 	PlainLevel,
 
@@ -673,6 +674,11 @@ public:
 	FORCEINLINE float GetTTBaseCostNormal()
 	{
 		return TTBaseCostNormal;
+	}
+
+	FORCEINLINE float GetTTBaseCostFast()
+	{
+		return TTBaseCostFast;
 	}
 
 public:

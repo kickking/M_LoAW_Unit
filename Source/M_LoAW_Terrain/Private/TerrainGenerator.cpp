@@ -24,6 +24,7 @@ ATerrainGenerator::ATerrainGenerator()
 	TerrainMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMesh"));
 	this->SetRootComponent(TerrainMesh);
 	TerrainMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TerrainMesh->SetRenderCustomDepth(true);
 
 	WaterMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("WaterMesh"));
 	WaterMesh->SetupAttachment(TerrainMesh);
@@ -2148,7 +2149,7 @@ void ATerrainGenerator::CreateTerrainMesh()
 	TerrainMesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, UV1, UV2, UV3,
 		VertexColors, TArray<FProcMeshTangent>(), true);
 	TerrainMesh->bUseComplexAsSimpleCollision = true;
-	TerrainMesh->SetCollisionResponseToAllChannels(ECollisionResponse::ECR_Block);
+	//TerrainMesh->SetCollisionResponseToAllChannels(ECollisionResponse::ECR_Block);
 	TerrainMesh->SetCollisionObjectType(ECollisionChannel::ECC_WorldStatic);
 	TerrainMesh->bUseComplexAsSimpleCollision = false;
 
@@ -2321,6 +2322,10 @@ float ATerrainGenerator::GetTTBaseCost(bool IsBlock, Enum_TerrainType TT)
 	if (IsBlock) {
 		return TTBaseCostBlock;
 	}
+	if (TT == Enum_TerrainType::Street) {
+		return TTBaseCostFast;
+	}
+
 	return TTBaseCostNormal;
 }
 
