@@ -40,10 +40,10 @@ private:
 	//UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Selection", meta = (AllowPrivateAccess = "true"))
 	//int32 StencilValueForTroopOutLine = 1;
 
-	TArray<FVector> SelectedIndicatorVertices;
+	/*TArray<FVector> SelectedIndicatorVertices;
 	TArray<FVector2D> SelectedIndicatorUVs;
 	TArray<int32> SelectedIndicatorTriangles;
-	TArray<FVector> SelectedIndicatorNormals;
+	TArray<FVector> SelectedIndicatorNormals;*/
 
 	TObjectPtr<class UGridDataGameInstance> pGI;
 	TObjectPtr<class AGameGridGenerator> pGG;

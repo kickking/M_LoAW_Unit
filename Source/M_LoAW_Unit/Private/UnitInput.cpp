@@ -241,22 +241,22 @@ bool AUnitInput::GetGameGridGenerator()
 
 }
 
-void AUnitInput::CreateTroopPath()
-{
-	UWorld* World = GetWorld();
-	if (World)
-	{
-		FVector Loc(0.f, 0.f, 0.f);
-		FRotator Rot(0.f, 0.f, 0.f);
-		FVector Scale(1.f, 1.f, 1.f);
-		FTransform Trans(Rot, Loc, Scale);
-
-		TroopPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass, &Trans));
-		TroopPath->SetPGI(pGI);
-		TroopPath->SetPGG(pGG);
-	}
-
-}
+//void AUnitInput::CreateTroopPath()
+//{
+//	UWorld* World = GetWorld();
+//	if (World)
+//	{
+//		FVector Loc(0.f, 0.f, 0.f);
+//		FRotator Rot(0.f, 0.f, 0.f);
+//		FVector Scale(1.f, 1.f, 1.f);
+//		FTransform Trans(Rot, Loc, Scale);
+//
+//		TroopPath = Cast<ATroopMovingPath>(World->SpawnActor(MovingPathClass, &Trans));
+//		TroopPath->SetPGI(pGI);
+//		TroopPath->SetPGG(pGG);
+//	}
+//
+//}
 
 bool AUnitInput::CreatePathGroup()
 {
@@ -427,7 +427,7 @@ void AUnitInput::BeginPlay()
 		UE_LOG(UnitInput, Warning, TEXT("AUnitInput::BeginPlay() Error!"));
 	}
 
-	CreateTroopPath();
+	//CreateTroopPath();
 }
 
 // Called every frame

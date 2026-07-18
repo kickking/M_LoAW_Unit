@@ -33,6 +33,8 @@ public:
 	PMCRender();
 	~PMCRender();
 
+	void ReleaseRenderData();
+
 public:
 	void ResetRender();
 	void CreateMeshAndDraw(AActor* Outer);

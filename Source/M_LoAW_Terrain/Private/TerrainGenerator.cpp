@@ -668,6 +668,8 @@ void ATerrainGenerator::SetBlockLevelEx()
 		}
 		return;
 	}
+
+	BlockLevelExLoopDatas.Empty();
 	UE_LOG(TerrainGenerator, Log, TEXT("Set block level extension done!"));
 
 	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
@@ -808,6 +810,10 @@ void ATerrainGenerator::DivideUpperRiverEndPointsIntoChunks()
 		InitFunc,
 		[this](const int32& Current, int32& Next, int32& Index) { return NextPoint(Current, Next, Index); },
 		[this]() { AddUpperRiverEndPointsChunk(); })) {
+
+		UpperRiverIndices.Empty();
+		AStarUtility::ClearBFSData<int32>(UpperRiverDivideData);
+
 		WorkflowState = Enum_TerrainGeneratorState::DivideLowerRiver;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, UpperRiverDivideLoopData.Rate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("Divide UpperRiver EndPoints Into Chunks done."));
@@ -816,6 +822,7 @@ void ATerrainGenerator::DivideUpperRiverEndPointsIntoChunks()
 		UE_LOG(TerrainGenerator, Log, TEXT("DivideUpperRiverEndPointsIntoChunks ExecTimeMs=%f"), ExecTimeMs);
 		TmpExecTimeStart = FDateTime::UtcNow();
 	}
+
 }
 
 void ATerrainGenerator::DivideLowerRiverEndPointsIntoChunks()
@@ -833,6 +840,10 @@ void ATerrainGenerator::DivideLowerRiverEndPointsIntoChunks()
 		InitFunc,
 		[this](const int32& Current, int32& Next, int32& Index) { return NextPoint(Current, Next, Index); },
 		[this]() { AddLowerRiverEndPointsChunk(); })) {
+
+		LowerRiverIndices.Empty();
+		AStarUtility::ClearBFSData<int32>(LowerRiverDivideData);
+
 		WorkflowState = Enum_TerrainGeneratorState::ChunkToOnePoint;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, LowerRiverDivideLoopData.Rate, false);
 		UE_LOG(TerrainGenerator, Log, TEXT("Divide LowerRiver EndPoints Into Chunks done."));
@@ -870,7 +881,9 @@ void ATerrainGenerator::AddLowerRiverEndPointsChunk()
 void ATerrainGenerator::RiverChunkToOnePoint()
 {
 	ChunkToOnePoint(UpperRiverChunks, UpperRiverEndPoints);
+	ReleaseRiverChunk(UpperRiverChunks);
 	ChunkToOnePoint(LowerRiverChunks, LowerRiverEndPoints);
+	ReleaseRiverChunk(LowerRiverChunks);
 
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_TerrainGeneratorState::CreateRiverLine;
@@ -901,6 +914,15 @@ void ATerrainGenerator::ChunkToOnePoint(TArray<TSet<int32>>& Chunk, TArray<int32
 		}
 		EndPoints.Add(MaxZIndex);
 	}
+}
+
+void ATerrainGenerator::ReleaseRiverChunk(TArray<TSet<int32>>& Chunk)
+{
+	for (int32 i = 0; i < Chunk.Num(); i++)
+	{
+		Chunk[i].Empty();
+	}
+	Chunk.Empty();
 }
 
 void ATerrainGenerator::CreateRiverLine()
@@ -947,6 +969,10 @@ void ATerrainGenerator::CreateRiverLinePointDatas()
 			break;
 		}
 	}
+
+	UpperRiverEndPoints.Empty();
+	LowerRiverEndPoints.Empty();
+
 	UE_LOG(TerrainGenerator, Log, TEXT("Add %d river line data."), RiverLinePointDatas.Num());
 }
 
@@ -993,6 +1019,8 @@ void ATerrainGenerator::FindRiverLines()
 	}
 
 	ProgressPassed += ProgressWeight_FindRiverLines;
+
+	AStarUtility::ClearAStarData<int32>(FindRiverLineData);
 
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_TerrainGeneratorState::DigRiverLine;
@@ -1137,6 +1165,9 @@ void ATerrainGenerator::DigRiverLine()
 	}
 
 	ProgressPassed += ProgressWeight_DigRiverLine;
+
+	AStarUtility::ClearBFSData<int32>(BFSData);
+	RiverLinePointBlockTestSet.Empty();
 
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_TerrainGeneratorState::DigRiverPool;
@@ -1702,6 +1733,8 @@ void ATerrainGenerator::NormalizeNormals()
 	}
 	ProgressPassed += ProgressWeight_NormalizeNormals;
 
+	NormalsAcc.Empty();
+
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_TerrainGeneratorState::DrawLandMesh;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, NormalizeNormalsLoopData.Rate, false);
@@ -1791,6 +1824,7 @@ void ATerrainGenerator::CreateWaterfallPlane(int32 Index)
 	CreateWaterfallVerticesAndNormals(Index);
 	CreateWaterfallTriangles(Index);
 	CreateWaterfallMesh(Index);
+	ReleaseWaterfallRenderData(Index);
 	SetWaterfallMaterial(Index);
 }
 
@@ -1908,6 +1942,14 @@ void ATerrainGenerator::CreateWaterfallMesh(int32 Index)
 		WaterfallRenderDatas[Index].WaterfallUVs,
 		TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
 
+}
+
+void ATerrainGenerator::ReleaseWaterfallRenderData(int32 Index)
+{
+	WaterfallRenderDatas[Index].WaterfallVertices.Empty();
+	WaterfallRenderDatas[Index].WaterfallTriangles.Empty();
+	WaterfallRenderDatas[Index].WaterfallNormals.Empty();
+	WaterfallRenderDatas[Index].WaterfallUVs.Empty();
 }
 
 void ATerrainGenerator::SetWaterfallMaterial(int32 Index)
@@ -2080,6 +2122,7 @@ void ATerrainGenerator::CreateWaterPlane()
 	CreateWaterTriangles();
 	CreateWaterNormals();
 	CreateWaterMesh();
+	ReleaseWaterMeshRender();
 	SetWaterMaterial();
 }
 
@@ -2112,6 +2155,8 @@ void ATerrainGenerator::CreateWaterTriangles()
 		FindTopRightSquareVertices(i, SqVArr, WaterMeshPointsIndices, WaterRange);
 		CreatePairTriangles(SqVArr, WaterTriangles);
 	}
+
+	WaterMeshPointsIndices.Empty();
 }
 
 void ATerrainGenerator::CreateWaterNormals()
@@ -2126,6 +2171,14 @@ void ATerrainGenerator::CreateWaterMesh()
 {
 	WaterMesh->CreateMeshSection_LinearColor(0, WaterVertices, WaterTriangles, WaterNormals, WaterUVs,
 		TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
+}
+
+void ATerrainGenerator::ReleaseWaterMeshRender()
+{
+	WaterVertices.Empty();
+	WaterTriangles.Empty();
+	WaterNormals.Empty();
+	WaterUVs.Empty();
 }
 
 void ATerrainGenerator::SetWaterMaterial()
@@ -2153,11 +2206,25 @@ void ATerrainGenerator::CreateTerrainMesh()
 	TerrainMesh->SetCollisionObjectType(ECollisionChannel::ECC_WorldStatic);
 	TerrainMesh->bUseComplexAsSimpleCollision = false;
 
+	ReleaseTerrainMeshRender();
+
 	UE_LOG(TerrainGenerator, Log, TEXT("Create terrain mesh done."));
 
 	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
 	UE_LOG(TerrainGenerator, Log, TEXT("CreateTerrainMesh ExecTimeMs=%f"), ExecTimeMs);
 	TmpExecTimeStart = FDateTime::UtcNow();
+}
+
+void ATerrainGenerator::ReleaseTerrainMeshRender()
+{
+	Vertices.Empty();
+	Triangles.Empty();
+	Normals.Empty();
+	UVs.Empty();
+	UV1.Empty();
+	UV2.Empty();
+	UV3.Empty();
+	VertexColors.Empty();
 }
 
 void ATerrainGenerator::SetTerrainMaterial()

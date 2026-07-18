@@ -10,10 +10,12 @@
 #include "GameGridTreeGenerator.h"
 #include "M_LoAW_GridData/Public/GridDataLoader.h"
 
+#include <ProceduralMeshComponent.h>
 #include <Components/InstancedStaticMeshComponent.h>
 #include <Kismet/GameplayStatics.h>
 #include <Kismet/KismetMathLibrary.h>
 #include <Math/UnrealMathUtility.h>
+#include <Kismet/KismetMaterialLibrary.h>
 
 DEFINE_LOG_CATEGORY(GameGridGenerator);
 
@@ -23,8 +25,16 @@ AGameGridGenerator::AGameGridGenerator() : pGI(nullptr), pTG(nullptr)
 	PrimaryActorTick.bCanEverTick = false;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
+
+	GridMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("GridMesh"));
+	GridMesh->SetupAttachment(RootComponent);
+	GridMesh->SetMobility(EComponentMobility::Static);
+	GridMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GridMesh->SetCastShadow(false);
+	GridMesh->bUseAsyncCooking = true;
+
 	GridInstMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GridInstMesh"));
-	this->SetRootComponent(GridInstMesh);
+	GridInstMesh->SetupAttachment(RootComponent);
 	GridInstMesh->SetMobility(EComponentMobility::Static);
 	GridInstMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
@@ -71,6 +81,19 @@ void AGameGridGenerator::DoWorkFlow()
 	case Enum_GameGridGeneratorState::CalGridNormal:
 		CalGridNormal();
 		break;
+	case Enum_GameGridGeneratorState::CreateVertices:
+		CreateVertices();
+		break;
+	case Enum_GameGridGeneratorState::CreateTriangles:
+		CreateTriangles();
+		break;
+	case Enum_GameGridGeneratorState::CreateNormals:
+		CreateNormals();
+		break;
+	case Enum_GameGridGeneratorState::CreateGridMesh:
+		CreateGridMesh();
+		SetGridMeshMaterial();
+		WorkflowState = Enum_GameGridGeneratorState::SetGridTT;
 	case Enum_GameGridGeneratorState::SetGridTT:
 		SetGridTT();
 		break;
@@ -135,12 +158,13 @@ void AGameGridGenerator::InitWorkflow()
 	TmpExecTimeStart = FDateTime::UtcNow();
 	
 	FTimerHandle TimerHandle;
-	if (!GetGameInstance() || !InitTree()) {
+	if (!GetGameInstance() || !InitTree() || !CheckMaterial()) {
 		WorkflowState = Enum_GameGridGeneratorState::Error;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 		return;
 	}
 
+	InitMesh();
 	InitProgress();
 	InitLoopData();
 
@@ -175,6 +199,38 @@ bool AGameGridGenerator::InitTree()
 	return false;
 }
 
+bool AGameGridGenerator::CheckMaterial()
+{
+	if (!GridMaterialIns || !GameGridMPC ) {
+		UE_LOG(GameGridGenerator, Warning, TEXT("CheckMaterial Error!"));
+		return false;
+	}
+	return true;
+}
+
+void AGameGridGenerator::InitMesh()
+{
+	IsGameGridVisible = false;
+	float value = IsGameGridVisible ? 1.f : 0.f;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, GameGridMPC, TEXT("IsVisible"), value);
+	//GridMesh->SetVisibility(IsGameGridVisible);
+	//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
+	GridMesh->SetRenderCustomDepth(true);
+	GridMesh->SetCustomDepthStencilValue(StencilValueGameGrid);
+}
+
+//void AGameGridGenerator::SetMeshVisibleOrNot(UProceduralMeshComponent* Mesh, bool IsVisible)
+//{
+//	if (Mesh)
+//	{
+//		int32 SectionCount = Mesh->GetNumSections();
+//		for (int32 i = 0; i < SectionCount; i++)
+//		{
+//			Mesh->SetMeshSectionVisible(i, IsVisible);
+//		}
+//	}
+//}
+
 void AGameGridGenerator::InitProgress()
 {
 	ProgressPassed = 0.f;
@@ -187,6 +243,10 @@ void AGameGridGenerator::InitLoopData()
 	FlowControlUtility::InitLoopData(CreateGridPointsLoopData);
 	FlowControlUtility::InitLoopData(SetGridPosZLoopData);
 	FlowControlUtility::InitLoopData(CalGridNormalLoopData);
+
+	FlowControlUtility::InitLoopData(CreateVerticesLoopData);
+	FlowControlUtility::InitLoopData(CreateTrianglesLoopData);
+	FlowControlUtility::InitLoopData(CreateNormalsLoopData);
 
 	FlowControlUtility::InitLoopData(SetGridTTLoopData);
 	FlowControlUtility::InitLoopData(SetGridTTEdgeLoopData);
@@ -359,9 +419,18 @@ void AGameGridGenerator::SetTileCenterPosZ(int32 Index)
 {
 	FVector Loc;
 	FVector2D Pos2D = GetPointPosition2D(Index);
+	float WaterBase = pTG->GetWaterBase();
+
 	if (pTG->GetTerrainPointBy2DPos(Pos2D, Pos2D, Loc)) {
 		FStructGameGridPointData& Data = GameGridPointsData[Index];
 		Data.PositionZ = Loc.Z;		//Actaul Z value
+		if (Loc.Z < WaterBase)
+		{
+			Data.PositionZOnWaterLv = WaterBase;
+		}
+		else {
+			Data.PositionZOnWaterLv = Loc.Z;
+		}
 		Data.InTerrainRange = true;
 	}
 }
@@ -384,19 +453,20 @@ void AGameGridGenerator::SetTileVerticesPosZ(int32 Index)
 			Sum += Loc.Z;
 		}
 		else {
-			Data.VerticesPositionZ.Add(Data.PositionZ);
+			//Data.VerticesPositionZ.Add(Data.PositionZ);
+			Data.VerticesPositionZ.Add(Data.PositionZOnWaterLv);
 			Sum += Data.PositionZ;
 		}
 	}
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	Data.AvgPositionZ = Sum / (float)HEX_SIDE_NUM;	//Z value which the lower limit is water base
+	Data.AvgPositionZ = Sum / (float)HEX_SIDE_NUM;
 }
 
 void AGameGridGenerator::CalGridNormal()
 {
 	if (GameGridPointsLoopFunction(nullptr, [this](int32 i) { CalTileNormal(i); },
 		CalGridNormalLoopData, 
-		Enum_GameGridGeneratorState::SetGridTT,
+		Enum_GameGridGeneratorState::CreateVertices,
 		true, ProgressWeight_CalGridNormal)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("CalGridNormal done!"));
 
@@ -421,6 +491,124 @@ void AGameGridGenerator::CalTileNormal(int32 Index)
 
 	float DotProduct = FVector::DotProduct(GridInstMesh->GetUpVector(), TileNormal);
 	Data.AngleToUp = acosf(DotProduct);
+}
+
+void AGameGridGenerator::CreateVertices()
+{
+	if (GameGridPointsLoopFunction(nullptr, [this](int32 i) { CreateVerticesPerPoint(i); },
+		CreateVerticesLoopData,
+		Enum_GameGridGeneratorState::CreateTriangles,
+		true, ProgressWeight_CreateVertices))
+	{
+		UE_LOG(GameGridGenerator, Log, TEXT("Create vertices done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("CreateVertices ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+	}
+}
+
+void AGameGridGenerator::CreateVerticesPerPoint(int32 Index)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	int32 Num = GetTileVerticesNum(Index);
+	FVector Point = GetPointPosition(Index, true);
+	Point = Point + Data.Normal * GridMeshOffset;
+	for (int32 i = 0; i < Num; i++)
+	{
+		FVector Vertex = GetTileVertexPosition(Index, i);
+		Vertex = Vertex + Data.Normal * GridMeshOffset;
+		FVector Direction = Point - Vertex;
+		Direction.Normalize();
+		FVector VertexIn = Vertex + Direction * pGI->GameGridParam.TileSize * GridEdgeThickRatio;
+		Vertices.Add(Vertex);
+		Vertices.Add(VertexIn);
+		UVs.Add(FVector2D(i / Num, 1));
+		UVs.Add(FVector2D(i / Num, 0));
+	}
+}
+
+void AGameGridGenerator::CreateTriangles()
+{
+	if (GameGridPointsLoopFunction(nullptr, [this](int32 i) { CreateTrianglesPerPoint(i); },
+		CreateTrianglesLoopData,
+		Enum_GameGridGeneratorState::CreateNormals,
+		true, ProgressWeight_CreateTriangles))
+	{
+		UE_LOG(GameGridGenerator, Log, TEXT("Create triangles done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("CreateTriangles ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+	}
+}
+
+void AGameGridGenerator::CreateTrianglesPerPoint(int32 Index)
+{
+	int32 Start = Index * 12;
+	for (int32 i = 0; i < 12; i += 2)
+	{
+		Triangles.Add(Start + i);
+		Triangles.Add(Start + i + 1);
+		Triangles.Add(Start + (i + 3) % 12);
+
+		Triangles.Add(Start + i);
+		Triangles.Add(Start + (i + 3) % 12);
+		Triangles.Add(Start + (i + 2) % 12);
+	}
+}
+
+void AGameGridGenerator::CreateNormals()
+{
+	if (GameGridPointsLoopFunction(nullptr, [this](int32 i) { CreateNormalsPerPoint(i); },
+		CreateNormalsLoopData,
+		Enum_GameGridGeneratorState::CreateGridMesh,
+		true, ProgressWeight_CreateNormals))
+	{
+		UE_LOG(GameGridGenerator, Log, TEXT("Create normals done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("CreateNormals ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+	}
+}
+
+void AGameGridGenerator::CreateNormalsPerPoint(int32 Index)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	for (int32 i = 0; i < 12; i++)
+	{
+		Normals.Add(Data.Normal);
+	}
+}
+
+void AGameGridGenerator::CreateGridMesh()
+{
+	GridMesh->ClearMeshSection(0);
+	GridMesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
+	
+	//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
+	ReleaseGridMeshRender();
+
+	UE_LOG(GameGridGenerator, Log, TEXT("Create grid mesh done!"));
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("CreateGridMesh ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
+
+}
+
+void AGameGridGenerator::ReleaseGridMeshRender()
+{
+	Vertices.Empty();
+	Triangles.Empty();
+	Normals.Empty();
+	UVs.Empty();
+}
+
+void AGameGridGenerator::SetGridMeshMaterial()
+{
+	GridMesh->SetMaterial(0, GridMaterialIns);
 }
 
 void AGameGridGenerator::SetGridTT()
@@ -820,6 +1008,10 @@ void AGameGridGenerator::BreakMABToChunk()
 		InitFunc,
 		[this](const int32& Current, int32& Next, int32& Index) { return NextPoint(Current, Next, Index); },
 		[this]() { AddMABChunk(); })) {
+
+		MaxAreaBlockTileIndices.Empty();
+		AStarUtility::ClearBFSData<int32>(BreakMABToChunkData);
+
 		WorkflowState = Enum_GameGridGeneratorState::CheckChunksAreaConnection;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, BreakMABToChunkLoopData.Rate, false);
 		UE_LOG(GameGridGenerator, Log, TEXT("BreakMABToChunk done."));
@@ -871,6 +1063,9 @@ void AGameGridGenerator::CheckChunksAreaConnection()
 	for (int32 i = 1; i < MaxAreaBlockTileChunks.Num(); i++) {
 		CheckAreaConnectionNotPass(i);
 	}
+
+	ReleaseArrayOfSetInt(MaxAreaBlockTileChunks);
+
 	WorkflowState = Enum_GameGridGeneratorState::FindGridIsland;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 	UE_LOG(GameGridGenerator, Log, TEXT("Check Chunks Area Connection done!"));
@@ -960,6 +1155,15 @@ void AGameGridGenerator::CheckAreaConnectionNotPass(int32 ChunkIndex)
 		GameGridPointsData[i].AreaConnection = false;
 		GameGridPointsData[i].FlyingConnection = false;
 	}
+}
+
+void AGameGridGenerator::ReleaseArrayOfSetInt(TArray<TSet<int32>>& Chunk)
+{
+	for (int32 i = 0; i < Chunk.Num(); i++)
+	{
+		Chunk[i].Empty();
+	}
+	Chunk.Empty();
 }
 
 void AGameGridGenerator::FindGridIsland()
@@ -1179,6 +1383,8 @@ void AGameGridGenerator::SetGridBuildingBlockLevelEx()
 		}
 		return;
 	}
+
+	BuildingBlockLevelExLoopDatas.Empty();
 	UE_LOG(GameGridGenerator, Log, TEXT("Set grid building block level extension done!"));
 
 	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
@@ -1622,7 +1828,7 @@ void AGameGridGenerator::SetGridMarkCosts()
 			if (!SetGridMarkCostsLoopData.HasInitialized)
 			{
 				SetGridMarkCostsLoopData.HasInitialized = true;
-				AStarUtility::ClearAStarData(SetMarkCostsData);
+				AStarUtility::ClearAStarData<int32>(SetMarkCostsData);
 				int32 Start = GameGridMarks[i].Index;
 				SetMarkCostsData.Frontier.Push(Start, 0.0);
 				SetMarkCostsData.CameFrom.Add(Start, -1);
@@ -1656,6 +1862,8 @@ void AGameGridGenerator::SetGridMarkCosts()
 		j = 0;
 	}
 	ProgressPassed += ProgressWeight_SetGridMarkCosts;
+
+	AStarUtility::ClearAStarData<int32>(SetMarkCostsData);
 
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_GameGridGeneratorState::AddGridInstances;
@@ -1883,10 +2091,14 @@ FVector2D AGameGridGenerator::GetPointPosition2D(int32 Index)
 	return pGI->GameGridPoints[GameGridPointsData[Index].GridDataIndex].Position2D;
 }
 
-FVector AGameGridGenerator::GetPointPosition(int32 Index)
+FVector AGameGridGenerator::GetPointPosition(int32 Index, bool OnWaterLv)
 {
 	FVector2D Pos2D = GetPointPosition2D(Index);
 	float Z = GameGridPointsData[Index].PositionZ;
+	if (OnWaterLv)
+	{
+		Z = GameGridPointsData[Index].PositionZOnWaterLv;
+	}
 	return FVector(Pos2D.X, Pos2D.Y, Z);
 }
 
@@ -1905,6 +2117,11 @@ FVector AGameGridGenerator::GetTileVertexPosition(int32 PointIndex, int32 Vertex
 	FVector2D Pos2D = GetTileVertexPosition2D(PointIndex, VertexIndex);
 	float Z = GameGridPointsData[PointIndex].VerticesPositionZ[VertexIndex];
 	return FVector(Pos2D.X, Pos2D.Y, Z);
+}
+
+int32 AGameGridGenerator::GetTileVerticesNum(int32 PointIndex)
+{
+	return pGI->GameGridPoints[GameGridPointsData[PointIndex].GridDataIndex].VerticesPostion2D.Num();
 }
 
 int32 AGameGridGenerator::GetPointNeighborNum(int32 Index)
@@ -2357,6 +2574,19 @@ void AGameGridGenerator::ResetOutSideAffectedTroopBlocks(int32 TroopIndex, int32
 //		}
 //	}
 //}
+
+void AGameGridGenerator::ShowHideGameGrid()
+{
+	if (GridMesh)
+	{
+		IsGameGridVisible = !IsGameGridVisible;
+		//GridMesh->SetVisibility(IsGameGridVisible);
+		//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
+		float value = IsGameGridVisible ? 1.f : 0.f;
+		UKismetMaterialLibrary::SetScalarParameterValue(this, GameGridMPC, TEXT("IsVisible"), value);
+
+	}
+}
 
 void AGameGridGenerator::DebugGetGridMarkPoints(TArray<FVector>& Points)
 {

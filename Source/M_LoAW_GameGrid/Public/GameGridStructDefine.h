@@ -36,6 +36,9 @@ struct FStructGameGridPointData
 	float PositionZ = 0.0;
 
 	UPROPERTY(BlueprintReadOnly)
+	float PositionZOnWaterLv = 0.0;
+
+	UPROPERTY(BlueprintReadOnly)
 	float AvgPositionZ = 0.0;
 
 	UPROPERTY(BlueprintReadOnly)

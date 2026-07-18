@@ -103,14 +103,14 @@ private:
 	float ProgressPassed = 0.f;
 	float Progress = 0.f;
 
+	UPROPERTY()
 	TArray<FVector> NormalsAcc = {};
 
-	TArray<FStructTerrainMeshPointData> TerrainMeshPointsData = {};
-	TMap<FIntPoint, int32> TerrainMeshPointsIndices = {};
-
+	UPROPERTY()
 	TMap<FIntPoint, int32> WaterMeshPointsIndices = {};
 
 	int32 BlockLevelMax = 0;
+	UPROPERTY()
 	TArray<FStructLoopData> BlockLevelExLoopDatas = {};
 
 	float ZRatioMax = 0.0;
@@ -119,7 +119,9 @@ private:
 	int32 ZRatioLandPointCount = 0;
 	FStructHeightMapping ZRatioMapping = {};
 
+	UPROPERTY()
 	TSet<int32> UpperRiverIndices = {};
+	UPROPERTY()
 	TSet<int32> LowerRiverIndices = {};
 
 	TStructBFSData<int32> UpperRiverDivideData = {};
@@ -127,31 +129,64 @@ private:
 
 	TArray<TSet<int32>> UpperRiverChunks = {};
 	TArray<TSet<int32>> LowerRiverChunks = {};
-	
+	UPROPERTY()
 	TArray<int32> UpperRiverEndPoints = {};
+	UPROPERTY()
 	TArray<int32> LowerRiverEndPoints = {};
-
-	TArray<FStructRiverLinePointData> RiverLinePointDatas = {};
-
+	
 	TStructAStarData<int32> FindRiverLineData = {};
 
 	float RiverNoiseSampleRotSin = 0.0;
 	float RiverNoiseSampleRotCos = 0.0;
 
+	UPROPERTY()
 	TSet<int32> RiverLinePointBlockTestSet = {};
 	float CurrentLineDepthRatio = 0.0;
 	int32 CurrentLinePointIndex = 0;
 	float UnitLineRisingStep = 0.0;
 
+	UPROPERTY()
 	TArray<FStructWaterfallRenderData> WaterfallRenderDatas = {};
 	float CurrentWaterfallRadius = 0.0;
 
 	FDateTime ExecTimeStart;
 	FDateTime TmpExecTimeStart;
 
+	UPROPERTY()
+	TArray<FVector> Vertices;
+	UPROPERTY()
+	TArray<FVector2D> UVs;
+	UPROPERTY()
+	TArray<int32> Triangles;
+	UPROPERTY()
+	TArray<FVector> Normals;
+	UPROPERTY()
+	TArray<FLinearColor> VertexColors;
+	UPROPERTY()
+	TArray<FVector2D> UV1;
+	UPROPERTY()
+	TArray<FVector2D> UV2;
+	UPROPERTY()
+	TArray<FVector2D> UV3;
+
+	UPROPERTY()
+	TArray<FVector> WaterVertices;
+	UPROPERTY()
+	TArray<FVector2D> WaterUVs;
+	UPROPERTY()
+	TArray<int32> WaterTriangles;
+	UPROPERTY()
+	TArray<FVector> WaterNormals;
+
 protected:
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly)
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
 	class UProceduralMeshComponent* TerrainMesh;
+
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
+	TArray<FStructTerrainMeshPointData> TerrainMeshPointsData = {};
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
+	TMap<FIntPoint, int32> TerrainMeshPointsIndices = {};
+
 
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly)
 	class UProceduralMeshComponent* WaterMesh;
@@ -270,6 +305,9 @@ protected:
 	int32 WaterRange = 35;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|Water", meta = (ClampMin = "1.0"))
 	float WaterBankSharpness = 50.0;
+
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Terrain|River")
+	TArray<FStructRiverLinePointData> RiverLinePointDatas = {};
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River")
 	bool HasRiver = false;
@@ -403,32 +441,6 @@ protected:
 	float ProgressWeight_CalNormalsAcc = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0", ClampMax = "1.0"))
 	float ProgressWeight_NormalizeNormals = 0.02f;
-
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector> Vertices;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector2D> UVs;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<int32> Triangles;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector> Normals;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FLinearColor> VertexColors;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector2D> UV1;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector2D> UV2;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Land")
-	TArray<FVector2D> UV3;
-
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Water")
-	TArray<FVector> WaterVertices;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Water")
-	TArray<FVector2D> WaterUVs;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Water")
-	TArray<int32> WaterTriangles;
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Render|Water")
-	TArray<FVector> WaterNormals;
 
 public:	
 	// Sets default values for this actor's properties
@@ -565,6 +577,7 @@ private:
 
 	void RiverChunkToOnePoint();
 	void ChunkToOnePoint(TArray<TSet<int32>>& Chunk, TArray<int32>& EndPoints);
+	void ReleaseRiverChunk(TArray<TSet<int32>>& Chunk);
 
 	void CreateRiverLine();
 	void CreateRiverLinePointDatas();
@@ -626,6 +639,7 @@ private:
 	FVector GetWaterfallOverPoint(int32 Index, const FStructRiverLinePointData& Data);
 	void CreateWaterfallTriangles(int32 Index);
 	void CreateWaterfallMesh(int32 Index);
+	void ReleaseWaterfallRenderData(int32 Index);
 	void SetWaterfallMaterial(int32 Index);
 
 	void FindWaterfallPoints();
@@ -642,11 +656,13 @@ private:
 	void CreateWaterTriangles();
 	void CreateWaterNormals();
 	void CreateWaterMesh();
+	void ReleaseWaterMeshRender();
 	void SetWaterMaterial();
 	void CreateCaustics();
 
 	//Create material
 	void CreateTerrainMesh();
+	void ReleaseTerrainMeshRender();
 	void SetTerrainMaterial();
 
 	void DoWorkflowDone();

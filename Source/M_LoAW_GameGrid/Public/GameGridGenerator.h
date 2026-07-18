@@ -23,6 +23,11 @@ enum class Enum_GameGridGeneratorState : uint8
 	SetGridPosZ,
 	CalGridNormal,
 
+	CreateVertices,
+	CreateTriangles,
+	CreateNormals,
+	CreateGridMesh,
+
 	SetGridTT,
 	SetGridTTEdge,
 	AddTreeInstances,
@@ -87,41 +92,66 @@ private:
 	float ProgressPassed = 0.f;
 	float Progress = 0.f;
 
-	TArray<FStructGameGridPointData> GameGridPointsData = {};
-	TMap<FIntPoint, int32> GameGridPointsIndices = {};
-
 	//Area Block data
 	int32 AreaBlockLevelMax = 0;
-	TSet<int32> MaxAreaBlockTileIndices;
-	TArray<FStructLoopData> AreaBlockLevelExLoopDatas;
+	UPROPERTY()
+	TSet<int32> MaxAreaBlockTileIndices = {};
+	/*UPROPERTY()
+	TArray<FStructLoopData> AreaBlockLevelExLoopDatas = {};*/
 
 	//Check area connection data
-	TArray<TSet<int32>> MaxAreaBlockTileChunks;
+	TArray<TSet<int32>> MaxAreaBlockTileChunks = {};
 	TStructBFSData<int32> BreakMABToChunkData = {};// MAB=MaxAreaBlock
 
 	//Building Block data
 	int32 BuildingBlockLevelMax = 0;
-	TArray<FStructLoopData> BuildingBlockLevelExLoopDatas;
+	UPROPERTY()
+	TArray<FStructLoopData> BuildingBlockLevelExLoopDatas = {};
 
 	//Flying Block data
 	int32 FlyingBlockLevelMax = 0;
-	TArray<FStructLoopData> FlyingBlockLevelExLoopDatas;
+	/*UPROPERTY()
+	TArray<FStructLoopData> FlyingBlockLevelExLoopDatas = {};*/
 
 	float GridTileInstanceScale = 1.0;
 
 	int32 MouseOverShowRadius = 2;
-
-	TArray<FStructGameGridMark> GameGridMarks = {};
 
 	TStructAStarData<int32> SetMarkCostsData = {};
 
 	FDateTime ExecTimeStart;
 	FDateTime TmpExecTimeStart;
 
+	bool IsGameGridVisible = false;
+
+	UPROPERTY()
+	TArray<FVector> Vertices = {};
+	UPROPERTY()
+	TArray<FVector2D> UVs = {};
+	UPROPERTY()
+	TArray<int32> Triangles = {};
+	UPROPERTY()
+	TArray<FVector> Normals = {};
+
 protected:
 	//Mesh
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
+	TObjectPtr<class UProceduralMeshComponent> GridMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
+	TArray<FStructGameGridPointData> GameGridPointsData = {};
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
+	TMap<FIntPoint, int32> GameGridPointsIndices = {};
+
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|InstMesh")
 	class UInstancedStaticMeshComponent* GridInstMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
+	TObjectPtr<UMaterialInstance> GridMaterialIns;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material")
+	TObjectPtr<class UMaterialParameterCollection> GameGridMPC;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
+	int32 StencilValueGameGrid = 5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Timer")
 	float DefaultTimerRate = 0.01f;
@@ -134,6 +164,14 @@ protected:
 	FStructLoopData SetGridPosZLoopData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData CalGridNormalLoopData;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData CreateVerticesLoopData;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData CreateTrianglesLoopData;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData CreateNormalsLoopData;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData SetGridTTLoopData;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
@@ -179,13 +217,19 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Common")
 	Enum_GridShowMode GridShowMode = Enum_GridShowMode::AreaBlock;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|Grid", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float GridEdgeThickRatio = 0.05;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|Grid")
+	float GridMeshOffset = 30.0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|GridInst")
 	float GridTileInstMeshSize = 100.0;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|GridInst")
 	FRotator GridTileInstMeshRot = FRotator(0.0, 30.0, 0.0);
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|GridInst")
 	float GridInstMeshOffsetZ = 50.0;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|GridInst", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float InstanceScaleMultiplier = 0.5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
@@ -245,11 +289,20 @@ protected:
 	float GridMarkMinDistRatio = 0.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_CreateGridPoints = 0.1f;
+	float ProgressWeight_CreateGridPoints = 0.06f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridPosZ = 0.1f;
+	float ProgressWeight_SetGridPosZ = 0.06f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_CalGridNormal = 0.1f;
+	float ProgressWeight_CalGridNormal = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_CreateVertices = 0.06f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_CreateTriangles = 0.03f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_CreateNormals = 0.03f;
+
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridTT = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -276,6 +329,9 @@ protected:
 	float ProgressWeight_SetGridMarkCosts = 0.25f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddGridInstances = 0.01f;
+
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mark")
+	TArray<FStructGameGridMark> GameGridMarks = {};
 
 public:	
 	// Sets default values for this actor's properties
@@ -314,7 +370,10 @@ private:
 	void InitWorkflow();
 	bool GetGameInstance();
 	bool InitTree();
+	bool CheckMaterial();
 
+	void InitMesh();
+	//void SetMeshVisibleOrNot(class UProceduralMeshComponent* Mesh, bool IsVisible);
 	void InitProgress();
 	void InitLoopData();
 	void InitExLoopDatas(int32 ExTimes, const FStructLoopData& Data, 
@@ -338,6 +397,19 @@ private:
 
 	void CalGridNormal();
 	void CalTileNormal(int32 Index);
+
+	void CreateVertices();
+	void CreateVerticesPerPoint(int32 Index);
+
+	void CreateTriangles();
+	void CreateTrianglesPerPoint(int32 Index);
+
+	void CreateNormals();
+	void CreateNormalsPerPoint(int32 Index);
+
+	void CreateGridMesh();
+	void ReleaseGridMeshRender();
+	void SetGridMeshMaterial();
 
 	void SetGridTT();
 	void SetTileTT(int32 Index);
@@ -378,13 +450,14 @@ public:
 private:	
 	void AddMABChunk();
 	void CheckChunksAreaConnection();
-	bool FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex);
-	bool NextPoint3Pass(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
+	//bool FindTwoChunksAreaConnection(int32 StartChunkIndex, int32 ObjChunkIndex);
+	//bool NextPoint3Pass(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
 	void CheckAreaConnectionNotPass(int32 ChunkIndex);
+	void ReleaseArrayOfSetInt(TArray<TSet<int32>>& Chunk);
 
 	void FindGridIsland();
 	void FindTileIsLand(int32 Index);
-	bool Find_ABLM_By_ABL3(int32 Index);
+	//bool Find_ABLM_By_ABL3(int32 Index);
 
 	void SetGridBuildingBlockLevel();
 	void InitSetGridBuildingBlockLevel();
@@ -408,8 +481,8 @@ private:
 
 	void FindGridFlyingIsland();
 	void FindTileFlyingIsLand(int32 Index);
-	bool Find_FBLM_By_FBL3(int32 Index);
-	bool NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
+	//bool Find_FBLM_By_FBL3(int32 Index);
+	//bool NextPoint3PassFlying(const int32& Current, int32& Next, int32& Index, TSet<int32>& Reached);
 
 	void SetGridMarksAndCosts();
 	void SetGridMarks();
@@ -434,9 +507,10 @@ private:
 	void AddTileInstanceDataTT(int32 TileIndex, int32 InstanceIndex);
 
 	FVector2D GetPointPosition2D(int32 Index);
-	FVector GetPointPosition(int32 Index);
+	FVector GetPointPosition(int32 Index, bool OnWaterLv = false);
 	FVector2D GetTileVertexPosition2D(int32 PointIndex, int32 VertexIndex);
 	FVector GetTileVertexPosition(int32 PointIndex, int32 VertexIndex);
+	int32 GetTileVerticesNum(int32 PointIndex);
 	int32 GetPointNeighborNum(int32 Index);
 	FIntPoint GetPointAxialCoord(int32 Index);
 
@@ -513,6 +587,9 @@ private:
 //private:
 //	void ResetOutSideRingAffectedTroopBlocks(int32 Index, int32 TroopSize);
 //	void ResetPointAffectedTroopBlocks(int32 Index);
+
+public:
+	void ShowHideGameGrid();
 
 public:
 	UFUNCTION(BlueprintCallable)

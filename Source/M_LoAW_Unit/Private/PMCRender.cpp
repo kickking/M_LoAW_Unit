@@ -12,6 +12,14 @@ PMCRender::~PMCRender()
 {
 }
 
+void PMCRender::ReleaseRenderData()
+{
+	Vertices.Empty();
+	Triangles.Empty();
+	Normals.Empty();
+	UVs.Empty();
+}
+
 void PMCRender::ResetRender()
 {
 	if (MeshComp)
@@ -21,10 +29,7 @@ void PMCRender::ResetRender()
 		MeshComp = nullptr;
 	}
 
-	Vertices.Empty();
-	UVs.Empty();
-	Triangles.Empty();
-	Normals.Empty();
+	ReleaseRenderData();
 
 	UsePostProcess = false;
 	StencilValue = -1;
@@ -54,6 +59,7 @@ void PMCRender::CreateMeshAndDraw(AActor* Outer)
 		{
 			MeshComp->SetMaterial(0, MaterialIns);
 		}
+		ReleaseRenderData();
 	}
 
 }

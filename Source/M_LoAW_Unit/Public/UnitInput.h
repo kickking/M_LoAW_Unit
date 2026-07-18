@@ -27,10 +27,10 @@ private:
 
 	TObjectPtr<ATroopMovingPathGroup> PathGroup;
 
-	TObjectPtr<class ATroopMovingPath> TroopPath;
-	TArray<int32> PathIndices = {};
+	//TObjectPtr<class ATroopMovingPath> TroopPath;
+	//TArray<int32> PathIndices = {};
 	int32 CurrentShiftConfirmTimes = 0;
-	TArray<int32> ShiftConfirmPointIndices = {};
+	//TArray<int32> ShiftConfirmPointIndices = {};
 
 	int32 MouseOverGridIndex = -1;
 	bool HasDrawSelectPath = false;
@@ -82,7 +82,7 @@ private:
 	bool GetTerrainInput();
 	bool GetGameGridGenerator();
 
-	void CreateTroopPath();
+	//void CreateTroopPath();
 	bool CreatePathGroup();
 
 	void CheckMouseOver();
