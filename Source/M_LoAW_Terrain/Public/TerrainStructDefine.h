@@ -96,9 +96,9 @@ struct FStructRiverLinePointData
 	UPROPERTY(BlueprintReadOnly)
 	FVector WaterfallEnterWaterPoint = FVector();
 
-	class ATerrainWaterfall* Waterfall = nullptr;
+	TObjectPtr<class ATerrainWaterfall> Waterfall = nullptr;
 
-	class ATerrainWaterfallMist* WaterfallMist = nullptr;
+	TObjectPtr<class ATerrainWaterfallMist> WaterfallMist = nullptr;
 
 	UPROPERTY(BlueprintReadOnly)
 	float WaterfallRadius = 0.0;

@@ -9,6 +9,7 @@
 #include "GameGridTerrainTypeTree.h"
 #include "GameGridTreeGenerator.h"
 #include "M_LoAW_GridData/Public/GridDataLoader.h"
+#include "M_LoAW_GridData/Public/StencilValueDefine.h"
 
 #include <ProceduralMeshComponent.h>
 #include <Components/InstancedStaticMeshComponent.h>
@@ -213,23 +214,13 @@ void AGameGridGenerator::InitMesh()
 	IsGameGridVisible = false;
 	float value = IsGameGridVisible ? 1.f : 0.f;
 	UKismetMaterialLibrary::SetScalarParameterValue(this, GameGridMPC, TEXT("IsVisible"), value);
-	//GridMesh->SetVisibility(IsGameGridVisible);
-	//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
-	GridMesh->SetRenderCustomDepth(true);
-	GridMesh->SetCustomDepthStencilValue(StencilValueGameGrid);
-}
 
-//void AGameGridGenerator::SetMeshVisibleOrNot(UProceduralMeshComponent* Mesh, bool IsVisible)
-//{
-//	if (Mesh)
-//	{
-//		int32 SectionCount = Mesh->GetNumSections();
-//		for (int32 i = 0; i < SectionCount; i++)
-//		{
-//			Mesh->SetMeshSectionVisible(i, IsVisible);
-//		}
-//	}
-//}
+	GridMesh->SetRenderCustomDepth(true);
+	GridMesh->SetCustomDepthStencilValue(STENCIL_VALUE_GAME_GRID);
+
+	float StencilValue = STENCIL_VALUE_GAME_GRID;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, GameGridMPC, TEXT("StencilValueGameGrid"), StencilValue);
+}
 
 void AGameGridGenerator::InitProgress()
 {
@@ -500,6 +491,7 @@ void AGameGridGenerator::CreateVertices()
 		Enum_GameGridGeneratorState::CreateTriangles,
 		true, ProgressWeight_CreateVertices))
 	{
+		//ReleaseGameGridVertexDatas();
 		UE_LOG(GameGridGenerator, Log, TEXT("Create vertices done!"));
 
 		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
@@ -527,6 +519,15 @@ void AGameGridGenerator::CreateVerticesPerPoint(int32 Index)
 		UVs.Add(FVector2D(i / Num, 0));
 	}
 }
+
+//void AGameGridGenerator::ReleaseGameGridVertexDatas()
+//{
+//	for (int32 i = 0; i < GameGridPointsData.Num(); i++)
+//	{
+//		GameGridPointsData[i].VerticesPositionZ.Empty();
+//		pGI->GameGridPoints[GameGridPointsData[i].GridDataIndex].VerticesPostion2D.Empty();
+//	}
+//}
 
 void AGameGridGenerator::CreateTriangles()
 {
@@ -587,7 +588,6 @@ void AGameGridGenerator::CreateGridMesh()
 	GridMesh->ClearMeshSection(0);
 	GridMesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
 	
-	//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
 	ReleaseGridMeshRender();
 
 	UE_LOG(GameGridGenerator, Log, TEXT("Create grid mesh done!"));
@@ -1924,7 +1924,9 @@ int32 AGameGridGenerator::AddNormalRotISM(int32 Index, UInstancedStaticMeshCompo
 	}
 
 	FStructGameGridPointData& Data = GameGridPointsData[Index];
-	FVector Loc(GetPointPosition2D(Index).X, GetPointPosition2D(Index).Y, Data.AvgPositionZ + ZOffset);
+	FVector Loc(GetPointPosition2D(Index).X, GetPointPosition2D(Index).Y, Data.PositionZOnWaterLv);
+	Loc = Loc + Data.Normal * ZOffset;
+
 	FVector Scale(GridTileInstanceScale * InstanceScaleMultiplier);
 	
 	FVector UpVec(0.f, 0.f, 1.0);
@@ -2580,8 +2582,6 @@ void AGameGridGenerator::ShowHideGameGrid()
 	if (GridMesh)
 	{
 		IsGameGridVisible = !IsGameGridVisible;
-		//GridMesh->SetVisibility(IsGameGridVisible);
-		//SetMeshVisibleOrNot(GridMesh, IsGameGridVisible);
 		float value = IsGameGridVisible ? 1.f : 0.f;
 		UKismetMaterialLibrary::SetScalarParameterValue(this, GameGridMPC, TEXT("IsVisible"), value);
 

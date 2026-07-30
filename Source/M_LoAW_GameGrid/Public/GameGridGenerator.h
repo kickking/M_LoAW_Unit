@@ -150,8 +150,6 @@ protected:
 	TObjectPtr<UMaterialInstance> GridMaterialIns;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material")
 	TObjectPtr<class UMaterialParameterCollection> GameGridMPC;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	int32 StencilValueGameGrid = 5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Timer")
 	float DefaultTimerRate = 0.01f;
@@ -219,7 +217,7 @@ protected:
 
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|Grid", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float GridEdgeThickRatio = 0.05;
+	float GridEdgeThickRatio = 0.03;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|Grid")
 	float GridMeshOffset = 30.0;
 
@@ -373,7 +371,6 @@ private:
 	bool CheckMaterial();
 
 	void InitMesh();
-	//void SetMeshVisibleOrNot(class UProceduralMeshComponent* Mesh, bool IsVisible);
 	void InitProgress();
 	void InitLoopData();
 	void InitExLoopDatas(int32 ExTimes, const FStructLoopData& Data, 
@@ -400,6 +397,7 @@ private:
 
 	void CreateVertices();
 	void CreateVerticesPerPoint(int32 Index);
+	//void ReleaseGameGridVertexDatas();
 
 	void CreateTriangles();
 	void CreateTrianglesPerPoint(int32 Index);

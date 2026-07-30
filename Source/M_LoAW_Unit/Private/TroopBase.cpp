@@ -35,6 +35,7 @@ ATroopBase::ATroopBase()
 	TroopMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("TroopMesh"));
 	TroopMesh->SetupAttachment(TroopSphere);
 	TroopMesh->SetReceivesDecals(false);
+	TroopMesh->SetRenderCustomDepth(true);
 
 	TroopSelectionMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("TroopSelectionMesh"));
 	TroopSelectionMesh->SetupAttachment(RootComponent);

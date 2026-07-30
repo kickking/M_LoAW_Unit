@@ -40,13 +40,8 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UMaterialInstance> GrayGoalArrowMaterialIns = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
-	int32 StencilValuePath = 2;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
-	int32 StencilValueArrow = 3;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
-	int32 StencilValueGray = 4;
-
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Material", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UMaterialParameterCollection> UnitMPC;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Param|Delay", meta = (AllowPrivateAccess = "true"))
 	float DelayTimerRate = 0.2f;
@@ -83,6 +78,8 @@ public:
 private:
 	bool GetGameInstance();
 	bool CheckMaterials();
+
+	void InitMPC();
 
 protected:
 	// Called when the game starts or when spawned

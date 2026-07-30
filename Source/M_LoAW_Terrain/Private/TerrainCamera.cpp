@@ -2,17 +2,18 @@
 
 
 #include "TerrainCamera.h"
-#include "GameFramework/SpringArmComponent.h"
-#include "Camera/CameraComponent.h"
-#include "EnhancedInputComponent.h"
 #include "TerrainInput.h"
 #include "TerrainGenerator.h"
-#include "Kismet/KismetMathLibrary.h"
-#include "Kismet/GameplayStatics.h"
-#include "EnhancedInputSubsystems.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
-#include "Kismet/KismetMaterialLibrary.h"
-//#include "Math/RotationMatrix.h"
+
+#include <GameFramework/SpringArmComponent.h>
+#include <Camera/CameraComponent.h>
+#include <EnhancedInputComponent.h>
+#include <Kismet/KismetMathLibrary.h>
+#include <Kismet/GameplayStatics.h>
+#include <EnhancedInputSubsystems.h>
+#include <Kismet/KismetMaterialLibrary.h>
+#include <Math/UnrealMathUtility.h>
 
 DEFINE_LOG_CATEGORY(TerrainCamera);
 
@@ -62,7 +63,7 @@ bool ATerrainCamera::InitCamera()
 		CameraSpringArm->bEnableCameraRotationLag = true;
 		CameraSpringArm->CameraLagSpeed = CameraLagSpeed;
 
-		CameraSpringArm->TargetArmLength = InitArmLength;
+		//CameraSpringArm->TargetArmLength = InitArmLength;
 
 		SetCamerPitchDegree(InitPitchDegree);
 
@@ -197,6 +198,12 @@ void ATerrainCamera::OnTerrainInfo()
 			BoundaryMin.Set(-BoundaryScalar * pTG->GetSize(), -BoundaryScalar * pTG->GetSize(), -1);
 			BoundaryMax.Set(BoundaryScalar * pTG->GetSize(), BoundaryScalar * pTG->GetSize(), 1);
 			AltitudeMultiplier = pTG->GetTileAltitudeMultiplier();
+
+			CameraVDistMin = AltitudeMultiplier * CameraVDistMinRatio;
+			CameraVDistMax = AltitudeMultiplier * CameraVDistMaxRatio;
+			VerticalZoomStep = VerticalZoomStepRatio * (CameraVDistMax - CameraVDistMin);
+			CameraSpringArm->TargetArmLength = (CameraVDistMin + CameraVDistMax) / 2.0;
+			
 
 			FTimerHandle TimerHandleTM;
 			GetWorldTimerManager().SetTimer(TimerHandleTM, TerrainMeshDoneDelegate, TimingForWaitTerrainMesh, false);
@@ -360,14 +367,24 @@ void ATerrainCamera::OffsetByVector(FVector offset, float scalar)
 
 void ATerrainCamera::ChangeSpringArm(float DeltaTime)
 {
-	if (TargetArmLength > 0.f && CameraSpringArm->TargetArmLength != TargetArmLength)
+	if (TargetArmLength > 0.f && !FMath::IsNearlyEqual(CameraSpringArm->TargetArmLength, TargetArmLength, 0.1f))
 	{
+		float tmpArmLength = CameraSpringArm->TargetArmLength;
 		CameraSpringArm->TargetArmLength = FMath::FInterpTo(CameraSpringArm->TargetArmLength,
 			TargetArmLength,
 			DeltaTime,
 			CameraZoomSpeed);
-
-		SpringArmIsChanging = true;
+		
+		if (FMath::IsNearlyEqual(tmpArmLength, CameraSpringArm->TargetArmLength, 0.1f))
+		{
+			SpringArmIsChanging = false;
+			CameraSpringArm->TargetArmLength = TargetArmLength;
+		}
+		else {
+			SpringArmIsChanging = true;
+		}
+		
+		return;
 	}
 	SpringArmIsChanging = false;
 }

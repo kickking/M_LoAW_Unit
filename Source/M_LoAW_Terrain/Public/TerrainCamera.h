@@ -36,6 +36,10 @@ private:
 
 	FVector PreCameraPos = FVector(0.f);
 
+	float CameraVDistMin = 0.f;
+	float CameraVDistMax = 0.f;
+	float VerticalZoomStep = 0.f;
+
 protected:
 	//Component
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly)
@@ -91,31 +95,32 @@ protected:
 	float KeyRotateSpeed = 0.2;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraVDistMin = 10000.f;
+	float CameraVDistMinRatio = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float CameraVDistMax = 25000.f;
+	float CameraVDistMaxRatio = 2.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float VerticalZoomStep = 3000.f;
+	float VerticalZoomStepRatio = 0.25;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraLagSpeed = 10.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float CameraZoomSpeed = 10.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float ViewPitchMax = -20.0;
+	float ViewPitchMax = -40.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float ViewPitchMin = -80.0;
+	float ViewPitchMin = -50.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float AdjustPitch = -80.0;
+	float AdjustPitch = -50.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float AdjustPitchStep = -10.0;
+	float AdjustPitchStep = -1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
 	float AdjustPitchStartZ = 1000.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
-	float InitArmLength = 20000.f;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Camera")
+	float InitArmLengthRatio = 1.5f;*/
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Camera")
-	float InitPitchDegree = -50.0;
+	float InitPitchDegree = -45.0;
 
 public:
 	// Sets default values for this pawn's properties

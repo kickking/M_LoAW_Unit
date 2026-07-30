@@ -6,6 +6,9 @@
 #include "M_LoAW_GameGrid/Public/GameGridGenerator.h"
 #include "M_LoAW_GridData/Public/GridDataGameInstance.h"
 #include "ProceduralMeshComponent.h"
+#include "M_LoAW_GridData/Public/StencilValueDefine.h"
+
+#include <Kismet/KismetMaterialLibrary.h>
 
 DEFINE_LOG_CATEGORY(TroopMovingPath);
 
@@ -33,12 +36,24 @@ bool ATroopMovingPath::GetGameInstance()
 bool ATroopMovingPath::CheckMaterials()
 {
 	bool Flag = false;
-	if (PathMaterialIns && GoalArrowMaterialIns && GrayPathMaterialIns && GrayGoalArrowMaterialIns)
+	if (PathMaterialIns && GoalArrowMaterialIns && GrayPathMaterialIns && GrayGoalArrowMaterialIns && UnitMPC)
 	{
 		Flag = true;
 	}
 	return Flag;
 
+}
+
+void ATroopMovingPath::InitMPC()
+{
+	float StencilValue = STENCIL_VALUE_MOVING_PATH;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, UnitMPC, TEXT("StencilValuePath"), StencilValue);
+
+	StencilValue = STENCIL_VALUE_MOVING_PATH_ARROW;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, UnitMPC, TEXT("StencilValueArrow"), StencilValue);
+
+	StencilValue = STENCIL_VALUE_MOVING_PATH_GRAY;
+	UKismetMaterialLibrary::SetScalarParameterValue(this, UnitMPC, TEXT("StencilValueGray"), StencilValue);
 }
 
 // Called when the game starts or when spawned
@@ -51,6 +66,8 @@ void ATroopMovingPath::BeginPlay()
 		UE_LOG(TroopMovingPath, Warning, TEXT("TroopMovingPath::BeginPlay() Error!"));
 	}
 	
+	InitMPC();
+
 }
 
 // Called every frame
@@ -84,11 +101,11 @@ void ATroopMovingPath::DrawPath(const TArray<int32> Path, bool IsGray, bool IsDr
 		SetPathAllLineDatas(Path, IsGray);
 		if (IsGray) {
 			PathRender.SetMaterialIns(GrayPathMaterialIns);
-			PathRender.SetPostPorcess(true, StencilValueGray);
+			PathRender.SetPostPorcess(true, STENCIL_VALUE_MOVING_PATH_GRAY);
 		}
 		else {
 			PathRender.SetMaterialIns(PathMaterialIns);
-			PathRender.SetPostPorcess(true, StencilValuePath);
+			PathRender.SetPostPorcess(true, STENCIL_VALUE_MOVING_PATH);
 		}
 		PathRender.CreateMeshAndDraw(this);
 
@@ -97,11 +114,11 @@ void ATroopMovingPath::DrawPath(const TArray<int32> Path, bool IsGray, bool IsDr
 			SetGoalArrowData(Path[Path.Num() - 1], IsGray);
 			if (IsGray) {
 				GoalArrowRender.SetMaterialIns(GrayGoalArrowMaterialIns);
-				GoalArrowRender.SetPostPorcess(true, StencilValueGray);
+				GoalArrowRender.SetPostPorcess(true, STENCIL_VALUE_MOVING_PATH_GRAY);
 			}
 			else {
 				GoalArrowRender.SetMaterialIns(GoalArrowMaterialIns);
-				GoalArrowRender.SetPostPorcess(true, StencilValueArrow);
+				GoalArrowRender.SetPostPorcess(true, STENCIL_VALUE_MOVING_PATH_ARROW);
 			}
 			GoalArrowRender.CreateMeshAndDraw(this);
 		}

@@ -3,6 +3,7 @@
 
 #include "PMCRender.h"
 #include "ProceduralMeshComponent.h"
+#include "M_LoAW_GridData/Public/StencilValueDefine.h"
 
 PMCRender::PMCRender()
 {
@@ -32,7 +33,7 @@ void PMCRender::ResetRender()
 	ReleaseRenderData();
 
 	UsePostProcess = false;
-	StencilValue = -1;
+	StencilValue = STENCIL_VALUE_NOT_SET;
 	RelativeLoc = FVector(0.f);
 }
 

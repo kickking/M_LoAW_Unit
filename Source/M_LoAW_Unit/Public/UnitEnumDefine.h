@@ -1,6 +1,8 @@
 
 #pragma once
 
+#include "UnitEnumDefine.generated.h"
+
 UENUM(BlueprintType)
 enum class ETroopTypes : uint8
 {

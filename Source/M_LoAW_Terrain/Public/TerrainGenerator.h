@@ -88,7 +88,7 @@ class M_LOAW_TERRAIN_API ATerrainGenerator : public AActor
 private:
 	FTimerDynamicDelegate WorkflowDelegate;
 
-	class UGridDataGameInstance* pGI;
+	TObjectPtr<class UGridDataGameInstance> pGI;
 
 	Enum_TerrainGeneratorState WorkflowState = Enum_TerrainGeneratorState::InitWorkflow;
 
@@ -180,7 +180,7 @@ private:
 
 protected:
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
-	class UProceduralMeshComponent* TerrainMesh;
+	TObjectPtr<class UProceduralMeshComponent> TerrainMesh;
 
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
 	TArray<FStructTerrainMeshPointData> TerrainMeshPointsData = {};
@@ -189,7 +189,7 @@ protected:
 
 
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly)
-	class UProceduralMeshComponent* WaterMesh;
+	TObjectPtr<class UProceduralMeshComponent> WaterMesh;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSubclassOf<ATerrainWaterfall> WaterfallClass;
@@ -201,7 +201,7 @@ protected:
 	float DefaultTimerRate = 0.01f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Noise")
-	class ATerrainNoise* Noise;
+	TObjectPtr<class ATerrainNoise> Noise;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tile", meta = (ClampMin = "0"))
 	int32 GridRange = 249;
@@ -402,15 +402,15 @@ protected:
 	TMap<Enum_TerrainType, float> TypeToTreeDensity;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	UMaterialParameterCollection* TerrainMPC;
+	TObjectPtr<UMaterialParameterCollection> TerrainMPC;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	UMaterialInstance* TerrainMaterialIns;
+	TObjectPtr<UMaterialInstance> TerrainMaterialIns;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	UMaterialInstance* WaterMaterialIns;
+	TObjectPtr<UMaterialInstance> WaterMaterialIns;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	UMaterialInstance* CausticsMaterialIns;
+	TObjectPtr<UMaterialInstance> CausticsMaterialIns;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Material")
-	UMaterialInstance* WaterfallMaterialIns;
+	TObjectPtr<UMaterialInstance> WaterfallMaterialIns;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0", ClampMax = "1.0"))
 	float ProgressWeight_CreateVertices = 0.05f;
@@ -648,6 +648,8 @@ private:
 	void TraceWaterfallPoint(FVector TraceStart, FVector TraceLine, FVector& TestLoc, float& TestAngle);
 	void AddWaterfall();
 	void AddWaterfallMist();
+
+	//void ReleaseRiverLinePointDatas();
 
 	//Create water face
 	void CreateWater();

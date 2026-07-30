@@ -1773,6 +1773,8 @@ void ATerrainGenerator::CreateWaterfall()
 		}
 	}
 
+	//ReleaseRiverLinePointDatas();
+
 	FTimerHandle TimerHandle;
 	WorkflowState = Enum_TerrainGeneratorState::Done;
 	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
@@ -2099,6 +2101,15 @@ void ATerrainGenerator::AddWaterfallMist()
 		Data.WaterfallMist->SetActive(true);
 	}
 }
+
+//void ATerrainGenerator::ReleaseRiverLinePointDatas()
+//{
+//	for (int32 i = 0; i < RiverLinePointDatas.Num(); i++)
+//	{
+//		RiverLinePointDatas[i].LinePointIndices.Empty();
+//	}
+//	RiverLinePointDatas.Empty();
+//}
 
 void ATerrainGenerator::CreateWater()
 {
