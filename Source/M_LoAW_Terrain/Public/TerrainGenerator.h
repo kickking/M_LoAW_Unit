@@ -182,9 +182,9 @@ protected:
 	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
 	TObjectPtr<class UProceduralMeshComponent> TerrainMesh;
 
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|MeshData")
 	TArray<FStructTerrainMeshPointData> TerrainMeshPointsData = {};
-	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|Mesh")
+	UPROPERTY(VisibleDefaultsOnly, BlueprintReadOnly, Category = "Custom|MeshData")
 	TMap<FIntPoint, int32> TerrainMeshPointsIndices = {};
 
 
@@ -206,7 +206,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tile", meta = (ClampMin = "0"))
 	int32 GridRange = 249;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tile", meta = (ClampMin = "0.0"))
-	float TileAltitudeMax = 20000.0f;
+	float TileAltitudeMax = 15000.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tile", meta = (ClampMin = "0.0"))
 	float UVScale = 1.0;
 
@@ -260,6 +260,9 @@ protected:
 	int32 BlockExTimes = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain")
 	float WaterLandCombineRatio = 0.3;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain")
+	float MountainRatio = 0.001;
+
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|Land", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float LandLayer0Level = 0.5;
@@ -333,6 +336,8 @@ protected:
 	float RiverDirectionHeuristicRatio = 1.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River", meta = (ClampMin = "-0.1", ClampMax = "0.0"))
 	float RiverDepthRatioStart = -0.005;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River")
+	float RiverDepthRatioOffset = -0.01;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River", meta = (ClampMin = "-1.0", ClampMax = "-0.1"))
 	float RiverDepthRatioMax = -0.07;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Terrain|River", meta = (ClampMin = "-1.0", ClampMax = "0.0"))
@@ -484,6 +489,31 @@ public:
 		return ShallowWaterRatio;
 	}
 	
+	FORCEINLINE float GetBridgeUpperRatio() {
+		return WaterBaseRatio;
+	}
+
+	FORCEINLINE float GetBridgeLowerRatio() {
+		return RiverDepthRatioMax + RiverDepthRatioOffset;
+	}
+
+	/*FORCEINLINE float GetBridgeCenterUpperRatio() {
+		return RiverDepthRatioMin + RiverDepthChangeStep;
+	}*/
+
+	/*FORCEINLINE float GetBridgeCenterLowerRatio() {
+		return RiverDepthRatioMax + RiverDepthRatioOffset;
+	}*/
+
+	/*FORCEINLINE float GetRiverDepthRatioStart() {
+		return RiverDepthRatioStart;
+	}*/
+
+	FORCEINLINE float GetMountainRatio()
+	{
+		return MountainRatio;
+	}
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

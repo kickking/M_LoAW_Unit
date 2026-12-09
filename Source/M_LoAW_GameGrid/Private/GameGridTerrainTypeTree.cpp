@@ -37,7 +37,6 @@ void AGameGridTerrainTypeTree::CreateHISMCForSamples()
 			IsInitHISMC = true;
 		}
 	}
-	
 }
 
 

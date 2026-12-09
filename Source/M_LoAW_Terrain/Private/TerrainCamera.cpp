@@ -63,8 +63,6 @@ bool ATerrainCamera::InitCamera()
 		CameraSpringArm->bEnableCameraRotationLag = true;
 		CameraSpringArm->CameraLagSpeed = CameraLagSpeed;
 
-		//CameraSpringArm->TargetArmLength = InitArmLength;
-
 		SetCamerPitchDegree(InitPitchDegree);
 
 		PlayerController->PlayerCameraManager->ViewPitchMax = ViewPitchMax;
@@ -367,26 +365,34 @@ void ATerrainCamera::OffsetByVector(FVector offset, float scalar)
 
 void ATerrainCamera::ChangeSpringArm(float DeltaTime)
 {
-	if (TargetArmLength > 0.f && !FMath::IsNearlyEqual(CameraSpringArm->TargetArmLength, TargetArmLength, 0.1f))
+	if (TargetArmLength > 0.f)
 	{
-		float tmpArmLength = CameraSpringArm->TargetArmLength;
-		CameraSpringArm->TargetArmLength = FMath::FInterpTo(CameraSpringArm->TargetArmLength,
-			TargetArmLength,
-			DeltaTime,
-			CameraZoomSpeed);
-		
-		if (FMath::IsNearlyEqual(tmpArmLength, CameraSpringArm->TargetArmLength, 0.1f))
+		if (!FMath::IsNearlyEqual(CameraSpringArm->TargetArmLength, TargetArmLength, 1.f))
 		{
-			SpringArmIsChanging = false;
-			CameraSpringArm->TargetArmLength = TargetArmLength;
+			float tmpArmLength = CameraSpringArm->TargetArmLength;
+			CameraSpringArm->TargetArmLength = FMath::FInterpTo(CameraSpringArm->TargetArmLength,
+				TargetArmLength,
+				DeltaTime,
+				CameraZoomSpeed);
+
+			if (FMath::IsNearlyEqual(tmpArmLength, CameraSpringArm->TargetArmLength, 0.1f))
+			{
+				CameraSpringArm->TargetArmLength = TargetArmLength;
+				SpringArmIsChanging = false;
+			}
+			else {
+				SpringArmIsChanging = true;
+			}
 		}
 		else {
-			SpringArmIsChanging = true;
+			CameraSpringArm->TargetArmLength = TargetArmLength;
+			SpringArmIsChanging = false;
 		}
 		
-		return;
 	}
-	SpringArmIsChanging = false;
+	else {
+		SpringArmIsChanging = false;
+	}
 }
 
 void ATerrainCamera::AdjustCameraPitch(float& PitchValue)
@@ -425,7 +431,8 @@ void ATerrainCamera::AdjustCamera(float OffsetZ)
 			float Dist = CameraPos.Z - VZ;
 			float DistNew = Dist + OffsetZ;
 			float PitchDegree = GetCameraPitchDegree();
-			if (DistNew < CameraVDistMin * PitchScale && OffsetZ == 0.f && PitchDegree > AdjustPitch && VZ > AdjustPitchStartZ)
+			if (DistNew < CameraVDistMin * PitchScale && FMath::IsNearlyEqual(OffsetZ, 0.f, 0.01) && 
+				PitchDegree > AdjustPitch && VZ > AdjustPitchStartZ)
 			{
 				PitchDegree += AdjustPitchStep;
 				PitchDegree = PitchDegree > AdjustPitch ? PitchDegree : AdjustPitch;
@@ -442,7 +449,7 @@ void ATerrainCamera::AdjustCamera(float OffsetZ)
 			DistNew = FMath::Clamp<float>(DistNew, CameraVDistMin * PitchScale, CameraVDistMax * PitchScale);
 			if (FMath::Abs<float>(Dist - DistNew) > 1.0) {
 				TargetArmLength = (DistNew + VZ) / PitchScale;
-				if (OffsetZ == 0.f) {
+				if (FMath::IsNearlyEqual(OffsetZ, 0.f, 0.01)) {
 					CameraSpringArm->TargetArmLength = TargetArmLength;
 				}
 			}

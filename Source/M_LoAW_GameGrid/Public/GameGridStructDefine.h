@@ -25,6 +25,30 @@ struct FStructTreeRecord
 };
 
 USTRUCT(BlueprintType)
+struct FStructBridgeRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 SampleIndex = 0;
+
+	UPROPERTY(BlueprintReadOnly)
+	float XScale = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly)
+	float YScale = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly)
+	float ZScale = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly)
+	FVector Loc = FVector(0.0f);
+
+	UPROPERTY(BlueprintReadOnly)
+	float AngleRotZ = 0.0f;
+};
+
+USTRUCT(BlueprintType)
 struct FStructGameGridPointData
 {
 	GENERATED_BODY()
@@ -92,6 +116,30 @@ struct FStructGameGridPointData
 
 	UPROPERTY(BlueprintReadOnly)
 	int32 TroopBlockLevel = -1;
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 BridgeLevel = -1;
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 BridgeDirection = -1;
+
+	UPROPERTY(BlueprintReadOnly)
+	bool IsBridgeCenter = false;
+
+	UPROPERTY(BlueprintReadOnly)
+	bool IsBridge = false;
+
+	UPROPERTY(BlueprintReadOnly)
+	bool IsBridgeBlock = false;
+
+	UPROPERTY(BlueprintReadOnly)
+	float HalfBridgeWidth = 0.f;
+
+	UPROPERTY(BlueprintReadOnly)
+	float HalfBridgeLength = 0.f;
+
+	UPROPERTY(BlueprintReadOnly)
+	FStructBridgeRecord BridgeRecord = {};
 };
 
 USTRUCT(BlueprintType)

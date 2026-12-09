@@ -1101,6 +1101,8 @@ void ATerrainGenerator::DigRiverLine()
 
 			RiverLinePointBlockTestSet.Empty();
 			CurrentLineDepthRatio = RiverDepthRatioStart;
+
+			CalRiverNoiseSampleRotValue(RiverLinePointDatas.Num(), i);
 		}
 		else {
 			j = DigRiverLineLoopData.IndexSaved[1];
@@ -2310,7 +2312,7 @@ Enum_TerrainType ATerrainGenerator::GetTerrainType(FVector2D Point, float& OutMo
 		OutMoisture = Moisture;
 		OutTemperature = Temperature;
 
-		if (ZRatio > 0.001) {
+		if (ZRatio > MountainRatio) {
 			TT = Enum_TerrainType::Mountain;
 		}
 		else if (ZRatio < WaterBaseRatio && ZRatio > ShallowWaterRatio) {

@@ -10,6 +10,8 @@
 #include "GameGridTreeGenerator.h"
 #include "M_LoAW_GridData/Public/GridDataLoader.h"
 #include "M_LoAW_GridData/Public/StencilValueDefine.h"
+#include "GameGridBridge.h"
+#include "GameGridBridgeGenerator.h"
 
 #include <ProceduralMeshComponent.h>
 #include <Components/InstancedStaticMeshComponent.h>
@@ -46,13 +48,9 @@ AGameGridGenerator::AGameGridGenerator() : pGI(nullptr), pTG(nullptr)
 void AGameGridGenerator::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!bUseGrid) {
-		WorkflowState = Enum_GameGridGeneratorState::Done;
-	}
-	else {
-		WorkflowState = Enum_GameGridGeneratorState::InitWorkflow;
-	}
 	
+	WorkflowState = Enum_GameGridGeneratorState::InitWorkflow;
+
 	ExecTimeStart = FDateTime::UtcNow();
 
 	DoWorkFlow();
@@ -103,6 +101,15 @@ void AGameGridGenerator::DoWorkFlow()
 		break;
 	case Enum_GameGridGeneratorState::AddTreeInstances:
 		AddTreeInstances();
+		break;
+	case Enum_GameGridGeneratorState::SetBridge:
+	case Enum_GameGridGeneratorState::FindAllBridgeLevel:
+	case Enum_GameGridGeneratorState::FindBridgeCenter:
+	case Enum_GameGridGeneratorState::FindBridge:
+	case Enum_GameGridGeneratorState::AddBridgeInstances:
+	/*case Enum_GameGridGeneratorState::FindAllBridgeLevelEx:
+	case Enum_GameGridGeneratorState::FindAllBridgeCenter:*/
+		SetBridge();
 		break;
 	case Enum_GameGridGeneratorState::SetGridAreaBlockLevel:
 		SetGridAreaBlockLevel();
@@ -159,7 +166,7 @@ void AGameGridGenerator::InitWorkflow()
 	TmpExecTimeStart = FDateTime::UtcNow();
 	
 	FTimerHandle TimerHandle;
-	if (!GetGameInstance() || !InitTree() || !CheckMaterial()) {
+	if (!GetGameInstance() || !InitTree() || !InitBridge() || !CheckMaterial()) {
 		WorkflowState = Enum_GameGridGeneratorState::Error;
 		GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
 		return;
@@ -197,6 +204,15 @@ bool AGameGridGenerator::InitTree()
 		return true;
 	}
 	UE_LOG(GameGridGenerator, Warning, TEXT("Set AGameGridTreeGenerator first!"));
+	return false;
+}
+
+bool AGameGridGenerator::InitBridge()
+{
+	if (BridgeGenerator) {
+		BridgeGenerator->CreateBridgeLevelBridges();
+		return true;
+	}
 	return false;
 }
 
@@ -242,6 +258,10 @@ void AGameGridGenerator::InitLoopData()
 	FlowControlUtility::InitLoopData(SetGridTTLoopData);
 	FlowControlUtility::InitLoopData(SetGridTTEdgeLoopData);
 	FlowControlUtility::InitLoopData(AddTreeInstancesLoopData);
+
+	FlowControlUtility::InitLoopData(FindAllBridgeLevelLoopData);
+	/*FlowControlUtility::InitLoopData(FindAllBridgeLevelExLoopData);
+	FlowControlUtility::InitLoopData(FindAllBridgeCenterLoopData);*/
 
 	FlowControlUtility::InitLoopData(SetGridAreaBlockLevelLoopData);
 	/*FlowControlUtility::InitLoopData(SetGridAreaBlockLevelExLoopData);
@@ -719,7 +739,7 @@ void AGameGridGenerator::AddTreeInstances()
 	if (GameGridPointsLoopFunction([this]() { InitAddTreeInstances(); },
 		[this](int32 i) { AddTileTreeInstanceInRange(i); },
 		AddTreeInstancesLoopData,
-		Enum_GameGridGeneratorState::SetGridAreaBlockLevel,
+		Enum_GameGridGeneratorState::SetBridge,
 		true, ProgressWeight_AddTreeInstances)) {
 		UE_LOG(GameGridGenerator, Log, TEXT("AddTreeInstances done!"));
 
@@ -784,6 +804,653 @@ void AGameGridGenerator::AddTreeInstanceData(int32 PointIndex, int32 InstanceInd
 	}
 }
 
+void AGameGridGenerator::SetBridge()
+{
+	switch (WorkflowState)
+	{
+	case Enum_GameGridGeneratorState::SetBridge:
+		WorkflowState = Enum_GameGridGeneratorState::FindAllBridgeLevel;
+	case Enum_GameGridGeneratorState::FindAllBridgeLevel:
+		FindAllBridgeLevel();
+		break;
+	case Enum_GameGridGeneratorState::FindBridgeCenter:
+		FindBridgeCenter();
+		break;
+	case Enum_GameGridGeneratorState::FindBridge:
+		FindBridge();
+		break;
+	case Enum_GameGridGeneratorState::AddBridgeInstances:
+		AddBridgeInstances();
+		break;
+	/*case Enum_GameGridGeneratorState::FindAllBridgeLevelEx:
+		FindAllBridgeLevelEx();
+		break;
+	case Enum_GameGridGeneratorState::FindAllBridgeCenter:
+		FindAllBridgeCenter();
+		break;*/
+	default:
+		break;
+	}
+}
+
+void AGameGridGenerator::FindAllBridgeLevel()
+{
+	if (GameGridPointsLoopFunction([this]() { InitFindAllBridgeLevel(); },
+		[this](int32 i) { FindBridgeLevelByIndex(i); },
+		FindAllBridgeLevelLoopData,
+		Enum_GameGridGeneratorState::FindBridgeCenter,
+		true, ProgressWeight_FindAllBridgeLevel)) {
+		UE_LOG(GameGridGenerator, Log, TEXT("FindAllBridgeLevel done!"));
+
+		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+		UE_LOG(GameGridGenerator, Log, TEXT("FindAllBridgeLevel ExecTimeMs=%f"), ExecTimeMs);
+		TmpExecTimeStart = FDateTime::UtcNow();
+	}
+}
+
+void AGameGridGenerator::InitFindAllBridgeLevel()
+{
+	//BridgeLevelUpperLimit = pGI->GameGridParam.NeighborRange + 1;
+	BridgeDepthUpper = pTG->GetBridgeUpperRatio() * pTG->GetTileAltitudeMultiplier();
+	BridgeDepthLower = pTG->GetBridgeLowerRatio() * pTG->GetTileAltitudeMultiplier();
+	MountainLine = pTG->GetMountainRatio() * pTG->GetTileAltitudeMultiplier();
+	//BridgeLvNeedEx = false;
+}
+
+void AGameGridGenerator::FindBridgeLevelByIndex(int32 Index)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+
+	int32 Range = 0;
+	int32 Level = -1;
+	TArray<int32> Times = {2, 2, 2, 2, 2, 2};
+
+	while (Range <= BridgeLevelMax)
+	{
+		for (int32 i = 0; i < 6; i++)
+		{
+			if (FindBridgeLevelByRange(Index, i, Range, Level))
+			{
+				if (Level == 0)
+				{
+					Data.BridgeLevel = Level;
+					return;
+				}
+
+				if (Level > 0) 
+				{
+					if (FindBridgeLevelByRange(Index, i + 3, Range, Level))
+					{
+						if (Level > 0)
+						{
+							if (CheckBridgeBehind(Index, i, Range) && CheckBridgeBehind(Index, i + 3, Range))
+							{
+								Data.BridgeLevel = Level;
+								Data.BridgeDirection = i;
+								if (Data.BridgeLevel >= BridgePointMinLevel)
+								{
+									BridgePointIndices.Add(Index);
+								}
+								
+								return;
+							}
+						}
+					}
+				}
+
+				Times[i]--;
+				if (Times[i] == 0)
+				{
+					Data.BridgeLevel = 0;
+					return;
+				}
+			}
+		}
+		Range++;
+	}
+	Data.BridgeLevel = 0;
+
+}
+
+bool AGameGridGenerator::FindBridgeLevelByRange(int32 DataIndex, int32 DirIndex, int32 Range, int32& Level)
+{
+	bool Ret = true;
+	FStructGameGridPointData& Data = GameGridPointsData[DataIndex];
+	int32 StartDirIndex = (HEX_RING_DIRECTION_START_INDEX + DirIndex) % 6;
+	Hex StartDir = Hex::Direction(StartDirIndex);
+	Hex CheckHex = Hex::Add(Hex::Scale(StartDir, Range), Hex(GetPointAxialCoord(DataIndex)));
+	int32 CheckDirIndex = (StartDirIndex + 2) % 6;
+
+	for (int32 i = 0; i <= Range; i++)
+	{
+		if (CheckBridgeHex(CheckHex) < 0)
+		{
+			Level = 0;
+			Ret = true;
+			return Ret;
+		}
+
+		if (CheckBridgeHex(CheckHex) == 0)
+		{
+			Level = 0;
+			Ret = false;
+		}
+		CheckHex = Hex::Neighbor(CheckHex, CheckDirIndex);
+	}
+
+	if (Ret) {
+		Level = FMath::Max<int32>(Range - 1, 0);
+	}
+	
+	return Ret;
+}
+
+int32 AGameGridGenerator::CheckBridgeHex(Hex& hex)
+{
+	int32 Ret = -1;
+	FIntPoint Key = hex.ToIntPoint();
+	if (GameGridPointsIndices.Contains(Key))
+	{
+		int32 Index = GameGridPointsIndices[Key];
+		FStructGameGridPointData& CheckData = GameGridPointsData[Index];
+		if (CheckData.InTerrainRange)
+		{
+			if (CheckData.PositionZ < BridgeDepthUpper && CheckData.PositionZ > BridgeDepthLower)
+			{
+				Ret = 0;
+			}
+			else if (CheckData.PositionZ < MountainLine && CheckData.PositionZ >= BridgeDepthUpper)
+			{
+				Ret = 1;
+			}
+		}
+	}
+	return Ret;
+}
+
+bool AGameGridGenerator::CheckBridgeBehind(int32 DataIndex, int32 DirIndex, int32 Range)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[DataIndex];
+	int32 StartDirIndex = (HEX_RING_DIRECTION_START_INDEX + DirIndex) % 6;
+	Hex StartDir = Hex::Direction(StartDirIndex);
+	int32 CheckDirIndex = (StartDirIndex + 2) % 6;
+
+	Hex CheckHex;
+	for (int32 i = 1; i <= CheckBridgeBehindRange; i++)
+	{
+		CheckHex = Hex::Add(Hex::Scale(StartDir, Range + i), Hex(GetPointAxialCoord(DataIndex)));
+		for (int32 j = 0; j <= Range + i; j++)
+		{
+			if (CheckBridgeHex(CheckHex) != 1)
+			{
+				return false;
+			}
+			CheckHex = Hex::Neighbor(CheckHex, CheckDirIndex);
+		}
+	}
+
+	return true;
+}
+
+void AGameGridGenerator::FindBridgeCenter()
+{
+	while (!BridgePointIndices.IsEmpty())
+	{
+		TArray<int32> Arr = BridgePointIndices.Array();
+		int32 Num = Arr.Num();
+
+		float Rand = FMath::FRand();
+		int32 Index = FMath::Floor(Rand * Num);
+		int32 FindIndex = Arr[Index];
+		BridgeCenterIndices.Add(FindIndex);
+		GameGridPointsData[FindIndex].IsBridgeCenter = true;
+		GameGridPointsData[FindIndex].IsBridge = true;
+
+		for (int32 i = 0; i < Num; i++)
+		{
+			if (Hex::Distance(Hex(GetPointAxialCoord(Arr[i])), Hex(GetPointAxialCoord(FindIndex))) < MinDistBetweenBridges)
+			{
+				BridgePointIndices.Remove(Arr[i]);
+			}
+		}
+	}
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("FindBridgeCenter ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
+
+	FTimerHandle TimerHandle;
+	WorkflowState = Enum_GameGridGeneratorState::FindBridge;
+	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+}
+
+void AGameGridGenerator::FindBridge()
+{
+	for (int32 i = 0; i < BridgeCenterIndices.Num(); i++)
+	{
+		FVector2D Projection;
+		int32 Index = BridgeCenterIndices[i];
+		FindBridgeWidthProjection(Index, Projection);
+		float HalfBridgeWidth = 0.f;
+		float HalfBridgeLength = 0.f;
+		FindHalfBridgeDimension(Index, Projection, HalfBridgeWidth, HalfBridgeLength);
+		FindBridgeSpiral(Index, Projection, HalfBridgeWidth);
+
+		FStructGameGridPointData& Data = GameGridPointsData[Index];
+		Data.HalfBridgeWidth = HalfBridgeWidth;
+		Data.HalfBridgeLength = HalfBridgeLength;
+	}
+	
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("FindBridge ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
+
+	FTimerHandle TimerHandle;
+	WorkflowState = Enum_GameGridGeneratorState::AddBridgeInstances;
+	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+}
+
+void AGameGridGenerator::FindBridgeSpiral(int32 Index, const FVector2D& Projection, float HalfBridgeWidth)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+
+	Hex Direction;
+	Hex CheckHex;
+	for (int32 i = 1; i <= Data.BridgeLevel; i++)
+	{
+		Direction = Hex::Direction(HEX_RING_DIRECTION_START_INDEX);
+		CheckHex = Hex::Add(Hex::Scale(Direction, i), Hex(GetPointAxialCoord(Index)));
+		for (int32 j = 0; j < 6; j++)
+		{
+			for (int32 k = 0; k < i; k++)
+			{
+				SetBridgeHex(Index, CheckHex, Projection, HalfBridgeWidth);
+				CheckHex = Hex::Neighbor(CheckHex, j);
+			}
+		}
+	}
+}
+
+bool AGameGridGenerator::SetBridgeHex(int32 Index, Hex& Checkhex, const FVector2D& Projection, float HalfBridgeWidth)
+{
+	bool Ret = false;
+	FIntPoint Key = Checkhex.ToIntPoint();
+	if (GameGridPointsIndices.Contains(Key))
+	{
+		int32 CheckIndex = GameGridPointsIndices[Key];
+		FVector2D CheckVec2D = GetPointPosition2D(CheckIndex) - GetPointPosition2D(Index);
+		float CheckWidth = FMath::Abs<float>(FVector2D::DotProduct(CheckVec2D, Projection));
+		if (FMath::IsNearlyEqual(CheckWidth, HalfBridgeWidth, 2.f))
+		{
+			GameGridPointsData[CheckIndex].IsBridge = true;
+			GameGridPointsData[CheckIndex].IsBridgeBlock = true;
+			Ret = true;
+		}
+		else if(CheckWidth < HalfBridgeWidth)
+		{
+			GameGridPointsData[CheckIndex].IsBridge = true;
+			Ret = true;
+		}
+	}
+	
+	return Ret;
+}
+
+void AGameGridGenerator::FindBridgeWidthProjection(int32 Index, FVector2D& Projection)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	int32 ProjDirIndex = (HEX_RING_DIRECTION_START_INDEX + Data.BridgeDirection + 5) % 6;
+	Hex ProjDir = Hex::Direction(ProjDirIndex);
+	Hex ProjHex = Hex::Add(Hex::Scale(ProjDir, 1), Hex(GetPointAxialCoord(Index)));
+	FIntPoint Key = ProjHex.ToIntPoint();
+	if (GameGridPointsIndices.Contains(Key))
+	{
+		int32 ProjDataIndex = GameGridPointsIndices[Key];
+		Projection = GetPointPosition2D(ProjDataIndex) - GetPointPosition2D(Index);
+		Projection.Normalize();
+	}
+}
+
+void AGameGridGenerator::FindHalfBridgeDimension(int32 Index, const FVector2D& Projection, float& HalfWidth, float& HalfLength)
+{
+	bool Ret = 0.f;
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	int32 ObjDirIndex = (HEX_RING_DIRECTION_START_INDEX + Data.BridgeDirection) % 6;
+	Hex ObjDirection = Hex::Direction(ObjDirIndex);
+	Hex ObjHex = Hex::Add(Hex::Scale(ObjDirection, Data.BridgeLevel), Hex(GetPointAxialCoord(Index)));
+	FIntPoint Key = ObjHex.ToIntPoint();
+	if (GameGridPointsIndices.Contains(Key))
+	{
+		int32 ObjDataIndex = GameGridPointsIndices[Key];
+		FVector2D ObjVector2D = GetPointPosition2D(ObjDataIndex) - GetPointPosition2D(Index);
+		HalfWidth = FVector2D::DotProduct(ObjVector2D, Projection);
+		float Result = FMath::Square<float>(ObjVector2D.Length()) - FMath::Square<float>(HalfWidth);
+		HalfLength = FMath::Sqrt(FMath::Max<float>(0.f, Result));
+	}
+}
+
+void AGameGridGenerator::AddBridgeInstances()
+{
+	for (int32 i = 0; i < BridgeCenterIndices.Num(); i++)
+	{
+		AddBridgeInstanceByCenter(BridgeCenterIndices[i]);
+	}
+
+	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+	UE_LOG(GameGridGenerator, Log, TEXT("AddBridgeInstances ExecTimeMs=%f"), ExecTimeMs);
+	TmpExecTimeStart = FDateTime::UtcNow();
+
+	FTimerHandle TimerHandle;
+	WorkflowState = Enum_GameGridGeneratorState::SetGridAreaBlockLevel;
+	GetWorldTimerManager().SetTimer(TimerHandle, WorkflowDelegate, DefaultTimerRate, false);
+}
+
+void AGameGridGenerator::AddBridgeInstanceByCenter(int32 Index)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[Index];
+	FStructBridgeRecord Record = {};
+	int32 InstanceIndex = AddBridgeInstance(Index, Data, Record);
+	if (InstanceIndex > 0)
+	{
+		AddBridgeInstanceData(Index, InstanceIndex, Record);
+	}
+}
+
+int32 AGameGridGenerator::AddBridgeInstance(int32 Index, FStructGameGridPointData& Data, FStructBridgeRecord& Record)
+{
+	int32 Ret = -1;
+	if (BridgeGenerator)
+	{
+		FVector2D BridgePoint2D = GetPointPosition2D(Index);
+		Ret = BridgeGenerator->AddBridgeByBridgeLevel(Data.BridgeLevel, Record, FVector(BridgePoint2D, Data.PositionZOnWaterLv), 
+			Data.HalfBridgeWidth, Data.HalfBridgeLength, Data.BridgeDirection);
+		Data.BridgeRecord = Record;
+	}
+	
+	return Ret;
+}
+
+void AGameGridGenerator::AddBridgeInstanceData(int32 PointIndex, int32 InstanceIndex, const FStructBridgeRecord& Record)
+{
+}
+
+//bool AGameGridGenerator::CheckIsOnCoast(Hex& hex)
+//{
+//	FIntPoint Key = hex.ToIntPoint();
+//	if (GameGridPointsIndices.Contains(Key))
+//	{
+//		int32 Index = GameGridPointsIndices[Key];
+//		FStructGameGridPointData& CheckData = GameGridPointsData[Index];
+//		if (CheckData.InTerrainRange && CheckData.PositionZ < CoastUpper && CheckData.PositionZ > CoastLower)
+//		{
+//			return true;
+//		}
+//	}
+//	return false;
+//}
+
+//void AGameGridGenerator::FindBridgeLevelByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (SetBridegLevel(Index, Index, 0))
+//	{
+//		return;
+//	}
+//	
+//	for (int32 i = 0; i < GetPointNeighborNum(Index); i++)
+//	{
+//		if (FindBridgeLevelByNeighbor(Index, i)) {
+//			return;
+//		}
+//	}
+//	Data.BridgeLevel = BridgeLevelUpperLimit;
+//	if (!BridgeLvNeedEx)
+//	{
+//		BridgeLevelMax = BridgeLevelUpperLimit;
+//		BridgeLvNeedEx = true;
+//	}
+//}
+
+//bool AGameGridGenerator::FindBridgeLevelByNeighbor(int32 Index, int32 NeighborRangeIndex)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[NeighborRangeIndex];
+//
+//	int32 TileIndex;
+//	for (int32 i = 0; i < Neighbors.Points.Num(); i++)
+//	{
+//		FIntPoint key = Neighbors.Points[i];
+//		if (!GameGridPointsIndices.Contains(key)) {
+//			continue;
+//		}
+//
+//		TileIndex = GameGridPointsIndices[key];
+//		if (SetBridegLevel(Index, TileIndex, Neighbors.Radius))
+//		{
+//			return true;
+//		}
+//	}
+//	return false;
+//
+//}
+
+//bool AGameGridGenerator::SetBridegLevel(int32 Index, int32 CheckIndex, int32 Level)
+//{
+//	
+//	bool flag = CheckIsBridge(CheckIndex);
+//	if (!flag)
+//	{
+//		FStructGameGridPointData& Data = GameGridPointsData[Index];
+//		Data.BridgeLevel = Level;
+//
+//	}
+//
+//	return !flag;
+//
+//}
+
+//bool AGameGridGenerator::CheckIsBridge(int32 CheckIndex)
+//{
+//	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
+//	if (CheckData.InTerrainRange && 
+//		CheckData.PositionZ < BridgeDepthUpper && 
+//		CheckData.PositionZ > BridgeDepthLower)
+//	{
+//		return true;
+//	}
+//
+//	return false;
+//
+//}
+
+//void AGameGridGenerator::FindAllBridgeLevelEx()
+//{
+//	while (!BridgeLvExFinished || BridgeLvNeedEx)
+//	{
+//		Enum_GameGridGeneratorState state = Enum_GameGridGeneratorState::FindAllBridgeLevelEx;
+//		if (GameGridPointsLoopFunction([this]() { InitFindAllBridgeLevelEx(); },
+//			[this](int32 i) { FindBridgeLevelExByNeighbors(i); },
+//			FindAllBridgeLevelExLoopData, state))
+//		{
+//			if (!BridgeLvNeedEx)
+//			{
+//				WorkflowState = Enum_GameGridGeneratorState::FindAllBridgeCenter;
+//				ProgressPassed += ProgressWeight_FindAllBridgeLevelEx;
+//			}
+//			
+//			BridgeLvExFinished = true;
+//			BridgeLvExTimes++;
+//			if (BridgeLevelUpperLimitNeedRollBack)
+//			{
+//				BridgeLevelUpperLimit -= pGI->GameGridParam.NeighborRange;
+//			}
+//			UE_LOG(GameGridGenerator, Log, TEXT("Find all bridge level extension %d done!"), BridgeLvExTimes);
+//
+//			FlowControlUtility::InitLoopData(FindAllBridgeLevelExLoopData);
+//		}
+//		else {
+//			BridgeLvExFinished = false;
+//		}
+//		return;
+//	}
+//
+//	UE_LOG(GameGridGenerator, Log, TEXT("Find all bridge level extension done!"));
+//
+//	float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+//	UE_LOG(GameGridGenerator, Log, TEXT("FindAllBridgeLevelEx ExecTimeMs=%f"), ExecTimeMs);
+//	TmpExecTimeStart = FDateTime::UtcNow();
+//}
+
+//void AGameGridGenerator::InitFindAllBridgeLevelEx()
+//{
+//	BridgeLevelUpperLimit += pGI->GameGridParam.NeighborRange;
+//	BridgeLevelUpperLimitNeedRollBack = true;
+//	BridgeLvNeedEx = false;
+//}
+
+//void AGameGridGenerator::FindBridgeLevelExByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.BridgeLevel == (BridgeLevelUpperLimit - pGI->GameGridParam.NeighborRange))
+//	{
+//		FStructGridDataNeighbors& OutSideNeighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[GetPointNeighborNum(Index) - 1];
+//		int32 BridgeLvMin = BridgeLevelUpperLimit;
+//		int32 CurrentBridgeLv = Data.BridgeLevel;
+//		for (int32 i = 0; i < OutSideNeighbors.Count; i++)
+//		{
+//			CurrentBridgeLv = pGI->GameGridParam.NeighborRange + GameGridPointsData[GameGridPointsIndices[OutSideNeighbors.Points[i]]].BridgeLevel;
+//			if (CurrentBridgeLv < BridgeLvMin)
+//			{
+//				BridgeLvMin = CurrentBridgeLv;
+//			}
+//		}
+//
+//		if (BridgeLvMin > Data.BridgeLevel && BridgeLevelUpperLimitNeedRollBack)
+//		{
+//			BridgeLevelUpperLimitNeedRollBack = false;
+//		}
+//		Data.BridgeLevel = BridgeLvMin;
+//		
+//		if (BridgeLevelMax < Data.BridgeLevel)
+//		{
+//			BridgeLevelMax = Data.BridgeLevel;
+//		}
+//		if (BridgeLevelMax == BridgeLevelUpperLimit && !BridgeLvNeedEx)
+//		{
+//			BridgeLvNeedEx = true;
+//		}
+//	}
+//}
+
+//void AGameGridGenerator::FindAllBridgeCenter()
+//{
+//	
+//	if (GameGridPointsLoopFunction([this]() { InitFindAllBridgeCenter(); },
+//		[this](int32 i) { SetBridgeCenter(i); },
+//		FindAllBridgeCenterLoopData,
+//		Enum_GameGridGeneratorState::SetGridAreaBlockLevel,
+//		true, ProgressWeight_FindAllBridgeCenter)) {
+//		UE_LOG(GameGridGenerator, Log, TEXT("FindAllBridgeCenter done!"));
+//
+//		float ExecTimeMs = AGridDataLoader::DebugGetPrintExecTimeMs(TmpExecTimeStart);
+//		UE_LOG(GameGridGenerator, Log, TEXT("FindAllBridgeCenter ExecTimeMs=%f"), ExecTimeMs);
+//		TmpExecTimeStart = FDateTime::UtcNow();
+//	}
+//}
+
+//void AGameGridGenerator::InitFindAllBridgeCenter()
+//{
+//	BridgeCenterDepthUpper = pTG->GetBridgeCenterUpperRatio() * pTG->GetTileAltitudeMultiplier();
+//	BridgeCenterDepthLower = pTG->GetBridgeCenterLowerRatio() * pTG->GetTileAltitudeMultiplier();
+//
+//	CoastUpper = pTG->GetMountainRatio() * pTG->GetTileAltitudeMultiplier();
+//	CoastLower = pTG->GetBridgeUpperRatio() * pTG->GetTileAltitudeMultiplier();
+//}
+
+//void AGameGridGenerator::SetBridgeCenter(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//
+//	if (IsBridgeCenterInDepthRange(Index) && IsLowerBridgeCenterByNeighbors(Index))
+//	{
+//		Data.IsBridgeCenter = true;
+//	}
+//}
+
+//bool AGameGridGenerator::IsBridgeCenterInDepthRange(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//
+//	if (Data.PositionZ > BridgeCenterDepthLower && Data.PositionZ < BridgeCenterDepthUpper)
+//	{
+//		return true;
+//	}
+//	return false;
+//}
+
+//bool AGameGridGenerator::IsLowerBridgeCenterByNeighbors(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	FStructGridDataNeighbors& Neighbors = pGI->GameGridPoints[Data.GridDataIndex].Neighbors[0];
+//
+//	int32 NeighborIndex;
+//	int32 count = 0;
+//	for (int32 i = 0; i < Neighbors.Points.Num(); i++)
+//	{
+//		FIntPoint key = Neighbors.Points[i];
+//		if (!GameGridPointsIndices.Contains(key)) {
+//			continue;
+//		}
+//		NeighborIndex = GameGridPointsIndices[key];
+//		if (Data.PositionZ > GameGridPointsData[NeighborIndex].PositionZ && 
+//			Data.BridgeLevel < GameGridPointsData[NeighborIndex].BridgeLevel) {
+//			count++;
+//			if (count > 0)
+//			{
+//				return false;
+//			}
+//		}
+//	}
+//
+//	return true;
+//}
+
+//bool AGameGridGenerator::IsBridgeCenterMatchLevel(int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[Index];
+//	if (Data.BridgeLevel >= BridgeCenterMinLevel)
+//	{
+//		for (int32 i = 0; i < 3; i++)
+//		{
+//			if (IsBridgeEdgeOnCoast(Index, i) && IsBridgeEdgeOnCoast(Index, i + 3))
+//			{
+//				return true;
+//			}
+//		}
+//	}
+//	return false;
+//}
+
+//bool AGameGridGenerator::IsBridgeEdgeOnCoast(int32 DataIndex, int32 Index)
+//{
+//	FStructGameGridPointData& Data = GameGridPointsData[DataIndex];
+//	int32 StartDirIndex = (HEX_RING_DIRECTION_START_INDEX + Index) % 6;
+//	Hex StartDir = Hex::Direction(StartDirIndex);
+//	Hex CheckHex = Hex::Add(Hex::Scale(StartDir, Data.BridgeLevel + 1), Hex(GetPointAxialCoord(DataIndex)));
+//	int32 CheckDirIndex = (StartDirIndex + 2) % 6;
+//
+//	for (int32 i = 0; i < Data.BridgeLevel + 2; i++)
+//	{
+//		if (!CheckIsOnCoast(CheckHex))
+//		{
+//			return false;
+//		}
+//		CheckHex = Hex::Neighbor(CheckHex, CheckDirIndex);
+//	}
+//
+//	return true;
+//}
+
 void AGameGridGenerator::SetGridAreaBlockLevel()
 {
 	if (GameGridPointsLoopFunction([this]() { InitSetGridAreaBlockLevel(); },
@@ -811,14 +1478,24 @@ void AGameGridGenerator::InitSetGridAreaBlockLevel()
 //	AreaBlockLevelMax = pGI->GameGridParam.NeighborRange + 1;
 //}
 
-bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio)
+bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio, bool UseBridge)
 {
 	FStructGameGridPointData& CheckData = GameGridPointsData[CheckIndex];
 	if (!CheckData.InTerrainRange
 		|| CheckData.PositionZ > UpperRatio * pTG->GetTileAltitudeMultiplier()
 		|| CheckData.PositionZ < LowerRatio * pTG->GetTileAltitudeMultiplier()
 		|| CheckData.AngleToUp > (PI * SlopeRatio / 2.0)) {
-		return true;
+		if (UseBridge)
+		{
+			if (!CheckData.IsBridge || CheckData.IsBridgeBlock)
+			{
+				return true;
+			}
+		}
+		else {
+			return true;
+		}
+		
 	}
 	return false;
 }
@@ -826,7 +1503,7 @@ bool AGameGridGenerator::CheckTileBlock(int32 CheckIndex, float UpperRatio, floa
 bool AGameGridGenerator::SetTileAreaBlock(int32 Index, int32 CheckIndex, int32 BlockLevel)
 {
 	bool flag = CheckTileBlock(CheckIndex,
-		AreaBlockAltitudeUpperRatio, pTG->GetShallowWaterRatio(), AreaBlockSlopeRatio);
+		AreaBlockAltitudeUpperRatio, /*pTG->GetShallowWaterRatio(),*/ pTG->GetBridgeUpperRatio(), AreaBlockSlopeRatio, true);
 	if (flag) {
 		FStructGameGridPointData& Data = GameGridPointsData[Index];
 		Data.AreaBlockLevel = BlockLevel;
@@ -1877,7 +2554,7 @@ void AGameGridGenerator::SetGridMarkCosts()
 
 void AGameGridGenerator::AddGridInstances()
 {
-	if (!bShowGrid) {
+	if (!bShowDebugGrid) {
 		InitAddGridInstances();
 		FTimerHandle TimerHandle;
 		WorkflowState = Enum_GameGridGeneratorState::Done;
@@ -1947,17 +2624,38 @@ void AGameGridGenerator::AddTileInstanceInRange(int32 Index)
 {
 	if (IsInMapRange(Index))
 	{
-		if (!bShowBlock && IsBlock(Index)) {
-			return;
+		int32 InstanceIndex;
+		if (GridShowMode == Enum_GridShowMode::TerrainType)
+		{
+			InstanceIndex = AddTileInstance(Index);
+			if (InstanceIndex >= 0) {
+				FStructGameGridPointData& Data = GameGridPointsData[Index];
+				Data.InstanceIndex = InstanceIndex;
+				AddTileInstanceDataTT(Index, InstanceIndex);
+			}
 		}
-		if (!bShowIsland && IsIsland(Index)) {
-			return;
+		else if (GridShowMode == Enum_GridShowMode::Bridge)
+		{
+			InstanceIndex = AddTileInstance(Index);
+			if (InstanceIndex >= 0) {
+				FStructGameGridPointData& Data = GameGridPointsData[Index];
+				Data.InstanceIndex = InstanceIndex;
+				AddTileInstanceDataBridge(Index, InstanceIndex);
+			}
 		}
-		int32 InstanceIndex = AddTileInstance(Index);
-		if (InstanceIndex >= 0) {
-			FStructGameGridPointData& Data = GameGridPointsData[Index];
-			Data.InstanceIndex = InstanceIndex;
-			AddTileInstanceData(Index, InstanceIndex);
+		else {
+			if (!bShowBlock && IsBlock(Index)) {
+				return;
+			}
+			if (!bShowIsland && IsIsland(Index)) {
+				return;
+			}
+			InstanceIndex = AddTileInstance(Index);
+			if (InstanceIndex >= 0) {
+				FStructGameGridPointData& Data = GameGridPointsData[Index];
+				Data.InstanceIndex = InstanceIndex;
+				AddTileInstanceDataBlock(Index, InstanceIndex);
+			}
 		}
 	}
 }
@@ -1989,15 +2687,15 @@ bool AGameGridGenerator::IsIsland(int32 Index)
 	return GameGridPointsData[Index].IsLand;
 }
 
-void AGameGridGenerator::AddTileInstanceData(int32 TileIndex, int32 InstanceIndex)
-{
-	if (GridShowMode == Enum_GridShowMode::TerrainType) {
-		AddTileInstanceDataTT(TileIndex, InstanceIndex);
-	}
-	else {
-		AddTileInstanceDataBlock(TileIndex, InstanceIndex);
-	}
-}
+//void AGameGridGenerator::AddTileInstanceData(int32 TileIndex, int32 InstanceIndex)
+//{
+//	if (GridShowMode == Enum_GridShowMode::TerrainType) {
+//		AddTileInstanceDataTT(TileIndex, InstanceIndex);
+//	}
+//	else {
+//		AddTileInstanceDataBlock(TileIndex, InstanceIndex);
+//	}
+//}
 
 void AGameGridGenerator::AddTileInstanceDataBlock(int32 TileIndex, int32 InstanceIndex)
 {
@@ -2084,6 +2782,67 @@ void AGameGridGenerator::AddTileInstanceDataTT(int32 TileIndex, int32 InstanceIn
 	}
 	TArray<float> CustomData = { LinearColor.R, LinearColor.G, LinearColor.B };
 	GridInstMesh->SetCustomData(InstanceIndex, CustomData, true);
+}
+
+void AGameGridGenerator::AddTileInstanceDataBridge(int32 TileIndex, int32 InstanceIndex)
+{
+	FStructGameGridPointData& Data = GameGridPointsData[TileIndex];
+	float H = 0.f;
+	if (Data.IsBridgeCenter)
+	{
+		H = 240.f;
+	}
+	else if (Data.IsBridgeBlock)
+	{
+		H = 300.f;
+	}
+	else if (Data.IsBridge)
+	{
+		H = 180.f;
+	}
+	else {
+		H = 120.0f / float(BridgeLevelMax) * float(Data.BridgeLevel);
+	}
+	//H = 120.0f / float(BridgeLevelMax) * float(Data.BridgeLevel);
+	FLinearColor LinearColor = UKismetMathLibrary::HSVToRGB(H, 1.0, 1.0, 1.0);
+	TArray<float> CustomData = { LinearColor.R, LinearColor.G, LinearColor.B };
+	GridInstMesh->SetCustomData(InstanceIndex, CustomData, true);
+	
+	/*float H = 0.0;
+	int32 BlockLv = 0;
+	FStructGameGridPointData& Data = GameGridPointsData[TileIndex];
+
+	if (GridShowMode == Enum_GridShowMode::AreaBlock) {
+		if (!GameGridPointsData[TileIndex].IsLand) {
+			BlockLv = FMath::Min<int32>(Data.AreaBlockLevel, Data.TroopBlockLevel);
+			H = 120.0f / float(AreaBlockLevelMax) * float(BlockLv);
+		}
+		else {
+			H = 240.0;
+		}
+	}
+	else if (GridShowMode == Enum_GridShowMode::BuildingBlock) {
+		if (!GameGridPointsData[TileIndex].IsLand) {
+			H = 120.0f / float(BuildingBlockLevelMax) * float(Data.BuildingBlockLevel);
+		}
+		else {
+			H = 240.0;
+		}
+	}
+	else if (GridShowMode == Enum_GridShowMode::FlyingBlock) {
+		if (!GameGridPointsData[TileIndex].FlyingIsLand) {
+			H = 120.0f / float(FlyingBlockLevelMax) * float(Data.FlyingBlockLevel);
+		}
+		else {
+			H = 240.0;
+		}
+
+	}
+
+	FLinearColor LinearColor = UKismetMathLibrary::HSVToRGB(H, 1.0, 1.0, 1.0);
+
+	TArray<float> CustomData = { LinearColor.R, LinearColor.G, LinearColor.B };
+	GridInstMesh->SetCustomData(InstanceIndex, CustomData, true);*/
 }
 
 
@@ -2205,7 +2964,13 @@ FVector AGameGridGenerator::GetGridNormalByIndex(int32 Index)
 
 int32 AGameGridGenerator::GetHexIndex(Hex& hex)
 {
-	return GameGridPointsIndices[hex.ToIntPoint()];
+	int32 Ret = -1;
+	FIntPoint Key = hex.ToIntPoint();
+	if (GameGridPointsIndices.Contains(Key))
+	{
+		Ret = GameGridPointsIndices[Key];
+	}
+	return Ret;
 }
 
 int32 AGameGridGenerator::GetPointsDistance(int32 Index1, int32 Index2)
@@ -2612,6 +3377,13 @@ void AGameGridGenerator::PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex,
 		}
 		
 	}
+}
+
+void AGameGridGenerator::DebugPrintMouseOverPosZ(Hex& OverHex)
+{
+	int32 Index = GameGridPointsIndices[OverHex.ToIntPoint()];
+	float PosZ = GameGridPointsData[Index].PositionZ;
+	UE_LOG(GameGridGenerator, Warning, TEXT("PositionZ=%f"), PosZ);
 }
 
 

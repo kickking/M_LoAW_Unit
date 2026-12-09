@@ -32,6 +32,14 @@ enum class Enum_GameGridGeneratorState : uint8
 	SetGridTTEdge,
 	AddTreeInstances,
 
+	SetBridge,
+	FindAllBridgeLevel,
+	FindBridgeCenter,
+	FindBridge,
+	AddBridgeInstances,
+	/*FindAllBridgeLevelEx,
+	FindAllBridgeCenter,*/
+
 	SetGridAreaBlockLevel,
 	//SetGridAreaBlockLevelEx,
 
@@ -67,6 +75,7 @@ enum class Enum_GridShowMode : uint8
 	AreaBlock,
 	FlyingBlock,
 	TerrainType,
+	Bridge,
 };
 
 #define TROOP_PASS_BLOCK_LEVEL_MAX	3
@@ -80,11 +89,11 @@ private:
 	//Delegate
 	FTimerDynamicDelegate WorkflowDelegate;
 
-	class UGridDataGameInstance* pGI;
+	TObjectPtr<class UGridDataGameInstance> pGI;
 
 	Enum_GameGridGeneratorState WorkflowState = Enum_GameGridGeneratorState::InitWorkflow;
 
-	class ATerrainGenerator* pTG;
+	TObjectPtr<class ATerrainGenerator> pTG;
 
 	int32 TTEdgeLevelMax = 1;
 
@@ -133,13 +142,33 @@ private:
 	UPROPERTY()
 	TArray<FVector> Normals = {};
 
+	//int32 BridgeLevelMax = 0;
+	//int32 BridgeLevelUpperLimit = 0;
+	/*bool BridgeLevelUpperLimitNeedRollBack = true;
+	bool BridgeLvNeedEx = false;
+	bool BridgeLvExFinished = true;
+	int32 BridgeLvExTimes = 0;*/
+	float BridgeDepthUpper = 0.f;
+	float BridgeDepthLower = 0.f;
+	/*float BridgeCenterDepthUpper = 0.f;
+	float BridgeCenterDepthLower = 0.f;
+	float CoastUpper = 0.f;
+	float CoastLower = 0.f;*/
+	float MountainLine = 0.f;
+
+	UPROPERTY()
+	TSet<int32> BridgePointIndices = {};
+
+	UPROPERTY()
+	TArray<int32> BridgeCenterIndices = {};
+
 protected:
 	//Mesh
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
 	TObjectPtr<class UProceduralMeshComponent> GridMesh;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|MeshData")
 	TArray<FStructGameGridPointData> GameGridPointsData = {};
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|Mesh")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Custom|MeshData")
 	TMap<FIntPoint, int32> GameGridPointsIndices = {};
 
 
@@ -178,6 +207,13 @@ protected:
 	FStructLoopData AddTreeInstancesLoopData;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData FindAllBridgeLevelLoopData;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData FindAllBridgeLevelExLoopData;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
+	FStructLoopData FindAllBridgeCenterLoopData;*/
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData SetGridAreaBlockLevelLoopData;
 	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Loop")
 	FStructLoopData SetGridAreaBlockLevelExLoopData;*/
@@ -203,9 +239,7 @@ protected:
 	FStructLoopData AddGridInstancesLoopData;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Common")
-	bool bUseGrid = true;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Common")
-	bool bShowGrid = false;
+	bool bShowDebugGrid = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Common")
 	bool bShowBlock = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Common")
@@ -229,6 +263,17 @@ protected:
 	float GridInstMeshOffsetZ = 50.0;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Params|GridInst", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float InstanceScaleMultiplier = 0.5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Bridge")
+	int32 BridgePointMinLevel = 5;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Bridge")
+	int32 BridgeLevelMax = 15;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Bridge", meta = (ClampMin = "1"))
+	int32 CheckBridgeBehindRange = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Custom|Bridge", meta = (ClampMin = "1"))
+	int32 MinDistBetweenBridges = 50;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Bridge")
+	TObjectPtr<class AGameGridBridgeGenerator> BridgeGenerator;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Block|Area", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
 	float AreaBlockAltitudeUpperRatio = 0.3;
@@ -277,7 +322,7 @@ protected:
 	FLinearColor TT_Snow_Color = FLinearColor(0.76, 0.76, 0.76);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tree")
-	class AGameGridTreeGenerator* TreeGenerator;
+	TObjectPtr<class AGameGridTreeGenerator> TreeGenerator;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Tree", meta = (ClampMin = "0.0"))
 	float TTEdgeLevelOnTreeNum = 0.0f;
 
@@ -307,6 +352,15 @@ protected:
 	float ProgressWeight_SetGridTTEdge = 0.04f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddTreeInstances = 0.01f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_FindAllBridgeLevel = 0.05;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_FindAllBridgeLevelEx = 0.01;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ProgressWeight_FindAllBridgeCenter = 0.03;*/
+	
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_SetGridAreaBlockLevel = 0.05f;
 	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -324,7 +378,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_FindGridFlyingIsland = 0.05f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float ProgressWeight_SetGridMarkCosts = 0.25f;
+	float ProgressWeight_SetGridMarkCosts = 0.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Custom|Progress", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float ProgressWeight_AddGridInstances = 0.01f;
 
@@ -347,12 +401,6 @@ public:
 		return WorkflowState == Enum_GameGridGeneratorState::Done;
 	}
 
-	UFUNCTION(BlueprintCallable)
-	FORCEINLINE bool IsUseGrid()
-	{
-		return bUseGrid;
-	}
-
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -368,6 +416,7 @@ private:
 	void InitWorkflow();
 	bool GetGameInstance();
 	bool InitTree();
+	bool InitBridge();
 	bool CheckMaterial();
 
 	void InitMesh();
@@ -426,9 +475,49 @@ private:
 	int32 GetTreeNum(const FStructGameGridPointData& Data);
 	void AddTreeInstanceData(int32 PointIndex, int32 InstanceIndex, const struct FStructTreeRecord& Record);
 
+	void SetBridge();
+	void FindAllBridgeLevel();
+	void InitFindAllBridgeLevel();
+	void FindBridgeLevelByIndex(int32 Index);
+	bool FindBridgeLevelByRange(int32 DataIndex, int32 DirIndex, int32 Range, int32& Level);
+	//bool CheckIsOnCoast(Hex& hex);
+	int32 CheckBridgeHex(Hex& hex);
+	bool CheckBridgeBehind(int32 DataIndex, int32 DirIndex, int32 Range);
+
+	void FindBridgeCenter();
+
+	void FindBridge();
+	void FindBridgeSpiral(int32 Index, const FVector2D& Projection, float HalfBridgeWidth);
+	bool SetBridgeHex(int32 Index, Hex& Checkhex, const FVector2D& Projection, float HalfBridgeWidth);
+	void FindBridgeWidthProjection(int32 Index, FVector2D& Projection);
+	void FindHalfBridgeDimension(int32 Index, const FVector2D& Projection, float& HalfWidth, float& HalfLength);
+	
+	void AddBridgeInstances();
+	void AddBridgeInstanceByCenter(int32 Index);
+	int32 AddBridgeInstance(int32 Index, FStructGameGridPointData& Data, struct FStructBridgeRecord& Record);
+	void AddBridgeInstanceData(int32 PointIndex, int32 InstanceIndex, const struct FStructBridgeRecord& Record);
+
+	/*void FindBridgeLevelByNeighbors(int32 Index);
+	bool FindBridgeLevelByNeighbor(int32 Index, int32 NeighborRangeIndex);
+	bool SetBridegLevel(int32 Index, int32 CheckIndex, int32 Level);
+	bool CheckIsBridge(int32 CheckIndex);*/
+
+	/*void FindAllBridgeLevelEx();
+	void InitFindAllBridgeLevelEx();
+	void FindBridgeLevelExByNeighbors(int32 Index);*/
+
+	/*void FindAllBridgeCenter();
+	void InitFindAllBridgeCenter();
+	void SetBridgeCenter(int32 Index);
+	bool IsBridgeCenterInDepthRange(int32 Index);
+	bool IsLowerBridgeCenterByNeighbors(int32 Index);
+
+	bool IsBridgeCenterMatchLevel(int32 Index);
+	bool IsBridgeEdgeOnCoast(int32 DataIndex, int32 Index);*/
+
 	void SetGridAreaBlockLevel();
 	void InitSetGridAreaBlockLevel();
-	bool CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio);
+	bool CheckTileBlock(int32 CheckIndex, float UpperRatio, float LowerRatio, float SlopeRatio, bool UseBridge = false);
 	bool SetTileAreaBlock(int32 Index, int32 CheckIndex, int32 BlockLevel);
 	void SetTileAreaBlockLevelByNeighbors(int32 Index);
 	bool SetTileAreaBlockLevelByNeighbor(int32 Index, int32 NeighborRangeIndex);
@@ -500,9 +589,10 @@ private:
 	bool IsInMapRange(int32 Index);
 	bool IsBlock(int32 Index);
 	bool IsIsland(int32 Index);
-	void AddTileInstanceData(int32 TileIndex, int32 InstanceIndex);
+	//void AddTileInstanceData(int32 TileIndex, int32 InstanceIndex);
 	void AddTileInstanceDataBlock(int32 TileIndex, int32 InstanceIndex);
 	void AddTileInstanceDataTT(int32 TileIndex, int32 InstanceIndex);
+	void AddTileInstanceDataBridge(int32 TileIndex, int32 InstanceIndex);
 
 	FVector2D GetPointPosition2D(int32 Index);
 	FVector GetPointPosition(int32 Index, bool OnWaterLv = false);
@@ -595,4 +685,7 @@ public:
 
 public:
 	void PrintMarkCostToMouseOver(Hex& OverHex, int32 MarkIndex = 0, int32 BlockLv = 1);
+
+public:
+	void DebugPrintMouseOverPosZ(Hex& OverHex);
 };
